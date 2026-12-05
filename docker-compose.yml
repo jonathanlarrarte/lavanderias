@@ -1,0 +1,235 @@
+x-python-service: &python-service
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  env_file: .env
+
+services:
+  postgres:
+    image: timescale/timescaledb:2.16.1-pg16
+    restart: unless-stopped
+    env_file: .env   # trae APP_DB_USER/APP_DB_PASSWORD para infra/postgres/init/01-app-role.sh
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      # 127.0.0.1, no 0.0.0.0 — Docker publica puertos escribiendo reglas
+      # DNAT propias en iptables que NO pasan por `ufw` (ufw filtra INPUT,
+      # Docker inserta en FORWARD/DOCKER-USER) — un `ufw allow` de menos acá
+      # no protege nada, y sin este bind explícito el puerto queda abierto
+      # a cualquier IP de internet aunque ufw ni lo mencione. Encontrado
+      # real: `curl`/conexión TCP directa contra la IP pública del VPS en
+      # el puerto 5432 respondía, con ufw sin ninguna regla para 5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  # Container de una sola pasada: genera la CA propia + el cert de servidor
+  # de EMQX en el volumen `ca_data` (§6) y termina. `emqx` espera a que
+  # termine bien antes de levantar su listener SSL, así los archivos ya
+  # existen cuando los busca.
+  ca-bootstrap:
+    <<: *python-service
+    build:
+      context: ./services/api-core
+    command: uv run python -m app.ca_bootstrap
+    restart: "no"
+    volumes:
+      - ca_data:/data/ca
+
+  emqx:
+    image: emqx/emqx:5.8.1
+    restart: unless-stopped
+    environment:
+      EMQX_DASHBOARD__DEFAULT_USERNAME: ${EMQX_DASHBOARD_USER}
+      EMQX_DASHBOARD__DEFAULT_PASSWORD: ${EMQX_DASHBOARD_PASSWORD}
+      # mTLS (§6): certfile/keyfile son el cert de servidor firmado por
+      # nuestra CA, cacertfile es la misma CA — se usa para verificar los
+      # certs de cliente que emiten los dispositivos vía /enrollments.
+      EMQX_LISTENERS__SSL__DEFAULT__BIND: "0.0.0.0:8883"
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__CACERTFILE: /opt/emqx/etc/certs/platform/ca-cert.pem
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__CERTFILE: /opt/emqx/etc/certs/platform/emqx-cert.pem
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__KEYFILE: /opt/emqx/etc/certs/platform/emqx-key.pem
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__VERIFY: verify_peer
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__FAIL_IF_NO_PEER_CERT: "true"
+    ports:
+      # 127.0.0.1, no 0.0.0.0 — CRÍTICO: este listener no tiene auth
+      # configurada (ni EMQX_AUTH*, ni ACL), así que CUALQUIERA que se
+      # conecte, sin ninguna credencial, tiene el mismo acceso que un
+      # device real: puede suscribirse a `empresas/#` (heartbeats/estados
+      # de TODAS las empresas) y publicar en cualquier topic — mqtt-bridge
+      # no distingue de qué listener vino un mensaje. Confirmado en vivo:
+      # `mosquitto_sub -h <ip-pública> -p 1883 -t 'empresas/#'` sin
+      # credenciales devolvió tráfico real de un device real. Nada de este
+      # stack necesita este puerto publicado al host: el simulador
+      # (profile "simulador") conecta por el nombre interno `emqx` del
+      # network de Docker, nunca por este puerto publicado. Sigue
+      # accesible en localhost por si hace falta debuggear a mano desde el
+      # propio VPS.
+      - "127.0.0.1:1883:1883"
+      - "8883:8883"   # MQTT sobre mTLS — verify_peer + FAIL_IF_NO_PEER_CERT, sí exige credencial real
+      # Dashboard con login propio, pero sin necesidad de estar en internet
+      # — se administra por túnel SSH (ver README).
+      - "127.0.0.1:${EMQX_DASHBOARD_PORT:-18083}:18083"
+    volumes:
+      - emqx_data:/opt/emqx/data
+      - emqx_log:/opt/emqx/log
+      # Subcarpeta, no /opt/emqx/etc/certs directo — ese directorio trae los
+      # certs default que usan otros listeners (ej. wss); pisarlo entero los
+      # rompe.
+      - ca_data:/opt/emqx/etc/certs/platform:ro
+    depends_on:
+      ca-bootstrap:
+        condition: service_completed_successfully
+
+  api-core:
+    <<: *python-service
+    build:
+      context: ./services/api-core
+    # --reload-dir (no --reload-exclude): limita el watcher al código fuente.
+    # --reload-exclude '.venv/*' no alcanzaba a excluir todo lo anidado bajo
+    # .venv (miles de archivos de site-packages) — cuando `uv sync` recrea el
+    # venv en el bind-mount (ej. tras agregar una dependencia), WatchFiles
+    # detecta esos miles de cambios y entra en un loop de reinicios que tira
+    # abajo el proceso.
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
+    volumes:
+      - ./services/api-core:/app
+      - ca_data:/data/ca   # clave privada de la CA — nunca en el bind-mount del código
+    ports:
+      # 127.0.0.1: nginx llega por el network interno de Docker (nombre de
+      # servicio, no este puerto publicado) — este bind es solo para poder
+      # debuggear a mano desde el propio VPS (curl localhost:8000). Antes
+      # era "8000:8000" (0.0.0.0): quedaba servido en texto plano por IP
+      # pública en paralelo a HTTPS por dominio, dejando mandar credenciales
+      # sin cifrar si alguien entraba por ahí — cerrado en revisión de
+      # seguridad, ya no hace falta desde que login/dashboard/checkout se
+      # sirven por dominio (ver README §HTTPS).
+      - "127.0.0.1:8000:8000"
+
+  # Termina TLS público para playpay/admin/pay.unyrealsoftapp.com
+  # (Cloudflare Origin CA cert wildcard, dominios proxeados por Cloudflare —
+  # ver README) y reenvía cada uno a api-core/panel-admin/checkout-web en
+  # plano. Nació solo por Efí Pay (su webhook necesita HTTPS real), ahora
+  # también sirve login+dashboard+checkout por dominio en vez de IP.
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/certs:/etc/nginx/certs:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - api-core
+
+  mqtt-bridge:
+    <<: *python-service
+    build:
+      context: ./services/mqtt-bridge
+    volumes:
+      - ./services/mqtt-bridge:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      emqx:
+        condition: service_started
+
+  payments-worker:
+    <<: *python-service
+    build:
+      context: ./services/payments-worker
+    command: uv run celery -A app.celery_app worker -Q payments --beat --loglevel=info
+    volumes:
+      - ./services/payments-worker:/app
+
+  billing-worker:
+    <<: *python-service
+    build:
+      context: ./services/billing-worker
+    command: uv run celery -A app.celery_app worker -Q billing --beat --loglevel=info
+    volumes:
+      - ./services/billing-worker:/app
+
+  panel-admin:
+    restart: unless-stopped
+    build:
+      context: ./panel-admin
+      args:
+        # https://playpay.unyrealsoftapp.com — build-time, Next.js lo hornea
+        # en el bundle. Necesario porque panel-admin se sirve desde
+        # admin.unyrealsoftapp.com, un host DISTINTO al de la API: el
+        # fallback dinámico de lib/api.ts (mismo hostname que el panel,
+        # puerto 8000) ya no aplica una vez que hay dominios reales.
+        NEXT_PUBLIC_API_URL: ${PANEL_NEXT_PUBLIC_API_URL:-}
+    ports:
+      - "127.0.0.1:3000:3000"   # ver nota de seguridad en el puerto de api-core arriba
+    depends_on:
+      - api-core
+
+  # Página pública que abre el cliente final al escanear el QR (POST
+  # /sessions arma checkout_url apuntando acá, ver CHECKOUT_WEB_BASE_URL en
+  # api-core/.env) — sin login, solo necesita el qr_token de la URL.
+  checkout-web:
+    restart: unless-stopped
+    build:
+      context: ./checkout-web
+      args:
+        # Mismo motivo que panel-admin: checkout-web se sirve desde
+        # pay.unyrealsoftapp.com, otro host que la API.
+        NEXT_PUBLIC_API_URL: ${CHECKOUT_NEXT_PUBLIC_API_URL:-}
+    ports:
+      - "127.0.0.1:3001:3000"   # ver nota de seguridad en el puerto de api-core arriba
+    depends_on:
+      - api-core
+
+  # Firmware simulado — no arranca con `docker compose up`. Sin
+  # SIM_EMPRESA_ID/SIM_DEVICE_ID se enrola solo (código de emparejamiento por
+  # consola, ver README §6); con esas dos vars usa el atajo manual.
+  # Levantar con: docker compose --profile simulador up device-agent
+  device-agent:
+    profiles: ["simulador"]
+    build:
+      context: ./device-agent
+    restart: "no"
+    environment:
+      MQTT_HOST: emqx
+      MQTT_PORT_PLAIN: ${MQTT_PORT_PLAIN:-1883}
+      API_BASE_URL: http://api-core:8000
+      CHECKOUT_WEB_BASE_URL: ${CHECKOUT_WEB_BASE_URL:-http://localhost:3001}
+      EMPRESA_ID: ${SIM_EMPRESA_ID:-}
+      DEVICE_ID: ${SIM_DEVICE_ID:-}
+      HEARTBEAT_INTERVAL_SEG: "10"
+    volumes:
+      - ./device-agent:/app
+      - device_data:/data/device
+    depends_on:
+      emqx:
+        condition: service_started
+      api-core:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  redis_data:
+  emqx_data:
+  emqx_log:
+  ca_data:
+  device_data:

@@ -1,0 +1,17 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+celerybeat-schedule
+node_modules/
+.next/
+next-env.d.ts
+.DS_Store
+panel-admin/tsconfig.tsbuildinfo
+checkout-web/tsconfig.tsbuildinfo
+device-agent/scripts/preview_out/
+device-agent/data/
+infra/nginx/certs/

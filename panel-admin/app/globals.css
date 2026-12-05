@@ -1,0 +1,161 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Sin esto, el navegador no sabe que la página es oscura y renderiza
+   controles nativos (la lista de un <select> al abrirse, scrollbars en
+   algunos navegadores, etc.) con su estilo claro por default — pasaba
+   justo con los <select> de "Tipo" en toda la app: el trigger cerrado se
+   veía bien (tiene su propio className oscuro), pero la lista desplegada
+   salía blanca con texto apenas legible. */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: #0a0b14;
+  color: #eceafc;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* foco de teclado visible — el diseño usa muy poco contraste de por sí */
+:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+@keyframes nebula-drift-1 {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(40px, -30px) scale(1.08);
+  }
+}
+@keyframes nebula-drift-2 {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-50px, 40px) scale(1.1);
+  }
+}
+@keyframes pulse-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* DeviceVisualCard (lavadoras/secadoras y rubros futuros) — tambor
+   girando mientras el dispositivo está "activo" (en ciclo). Lineal, no
+   ease: una lavadora real no acelera/frena en cada vuelta. */
+@keyframes drum-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Respiración suave del aro cuando está online pero en espera (sin ciclo
+   corriendo) — distingue "conectada, lista" de "offline" sin necesitar
+   texto. */
+@keyframes card-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 1;
+  }
+}
+
+/* LaundryMachineIcon (lavadora/secadora) — ver plataforma-qr/LEEME.md
+   sección 4. Nombres con prefijo mc- para no chocar con las keyframes
+   genéricas de arriba. */
+@keyframes mc-shake {
+  0%,
+  100% {
+    transform: translateX(-0.7px);
+  }
+  50% {
+    transform: translateX(0.7px);
+  }
+}
+@keyframes mc-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes mc-pulse {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+}
+@keyframes mc-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes mc-rise {
+  0% {
+    transform: translateY(0);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+}
+@keyframes mc-steam {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-30px) scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* LEEME.md sección 5: respetar prefers-reduced-motion — el estado siempre
+   está también en texto (pill), así que apagar la animación no pierde
+   información. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

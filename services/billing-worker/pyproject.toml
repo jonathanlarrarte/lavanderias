@@ -1,0 +1,20 @@
+[project]
+name = "billing-worker"
+version = "0.1.0"
+description = "Ciclo de facturación de la plataforma hacia las empresas — independiente de payments-worker"
+requires-python = ">=3.12"
+dependencies = [
+    "celery[redis]>=5.4",
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.30",
+    "structlog>=24.4",
+    "pydantic-settings>=2.6",
+    "mercadopago>=2.3",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.7"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
