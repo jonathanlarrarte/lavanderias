@@ -2,6 +2,10 @@
 
 Para pasar a Claude Design. Pide completar un sistema de diseño que **ya existe y está parcialmente armado** (`LEEME.md`, raíz del repo `lavanderias`) — no es un rediseño desde cero, es terminar lo que falta más la parte de wallet que no estaba contemplada todavía.
 
+## 0bis. Archivo de referencia visual (`.dc.html`)
+
+El resultado de este brief en Claude Design se descarga como `.dc.html` — el mismo formato que ya advierte `LEEME.md`: código propio del editor (comprimido/ofuscado), **no se lee como texto ni se ejecuta/transcribe automáticamente** — hace falta abrirlo en un navegador y mirarlo (o sacar capturas de pantalla) para poder transcribir sus tokens y composición a este documento, igual que se hizo la primera vez con la v1. Guardar el archivo descargado en `designs/` (carpeta nueva, fuera de `docs/` y del código de la app) — es material de referencia, no algo que se copie al proyecto tal cual.
+
 ---
 
 ## 0. Contexto — qué ya existe (no rediseñar esto, extenderlo)
