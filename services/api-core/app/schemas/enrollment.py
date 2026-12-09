@@ -28,6 +28,11 @@ class EnrollmentStatusOut(BaseModel):
     # (empresas/{empresa_id}/dispositivos/{device_id}/...) después de enrolar.
     empresa_id: uuid.UUID | None = None
     device_id: uuid.UUID | None = None
+    # Para que la pantalla del dispositivo dibuje el ícono y el nombre
+    # correctos (lavadora/secadora) sin otra llamada autenticada.
+    tipo: DeviceType | None = None
+    codigo: str | None = None
+    nombre: str | None = None
 
 
 class EnrollmentLink(BaseModel):

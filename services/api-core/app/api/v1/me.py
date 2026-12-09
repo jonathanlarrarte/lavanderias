@@ -25,6 +25,7 @@ from app.models import (
     SubscriptionPlan,
 )
 from app.models.enums import EnrollmentStatus, SubscriptionStatus
+from app.mqtt_outbound import avisar_config
 from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate
 from app.schemas.enrollment import EnrollmentLink
 from app.schemas.me import MeCompanyOut
@@ -199,6 +200,8 @@ async def update_my_device_pulse(
     device.pulso_gap_ms = payload.pulso_gap_ms
     await db.flush()
     await db.refresh(device)
+    if payload.tipo is not None:
+        await avisar_config(device)
     return device
 
 

@@ -31,7 +31,7 @@ from app.models.enums import (
     SubscriptionStatus,
     UserRole,
 )
-from app.mqtt_outbound import publish_outbound
+from app.mqtt_outbound import avisar_config, publish_outbound
 from app.schemas.billing import (
     CompanySubscriptionCreate,
     CompanySubscriptionOut,
@@ -520,6 +520,8 @@ async def update_company_device_pulse(
     device.pulso_ms = payload.pulso_ms
     device.pulso_gap_ms = payload.pulso_gap_ms
     await db.commit()
+    if payload.tipo is not None:
+        await avisar_config(device)
     return device
 
 
