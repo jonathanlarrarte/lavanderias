@@ -39,6 +39,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
   const [modalidad, setModalidad] = useState<PricingModalidad>("tiempo");
   const [valor, setValor] = useState("");
   const [precio, setPrecio] = useState("");
+  const [descripcion, setDescripcion] = useState("");
   const [planError, setPlanError] = useState<string | null>(null);
 
   const plansQuery = useQuery({
@@ -53,6 +54,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
     setModalidad("tiempo");
     setValor("");
     setPrecio("");
+    setDescripcion("");
     setPlanError(null);
   }
 
@@ -62,6 +64,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
     setModalidad(plan.modalidad);
     setValor(String(plan.valor));
     setPrecio(String(plan.precio_centavos / 100));
+    setDescripcion(plan.descripcion ?? "");
     setPlanError(null);
   }
 
@@ -73,6 +76,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
         modalidad,
         valor: Number(valor),
         precio_centavos: Math.round(Number(precio) * 100),
+        descripcion: descripcion.trim() || null,
       }),
     onSuccess: () => {
       resetForm();
@@ -88,6 +92,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
         modalidad,
         valor: Number(valor),
         precio_centavos: Math.round(Number(precio) * 100),
+        descripcion: descripcion.trim() || null,
       }),
     onSuccess: () => {
       resetForm();
@@ -118,7 +123,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
               <div className="grow">
                 <div className="strong">{plan.nombre}</div>
                 <div className="small muted">
-                  {plan.valor} min
+                  {plan.valor} min{plan.descripcion ? ` · ${plan.descripcion}` : ""}
                 </div>
               </div>
               <span className="strong">{formatCentavos(plan.precio_centavos)}</span>
@@ -177,6 +182,19 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
             onChange={(e) => setNombre(e.target.value)}
             placeholder="ej. Lavado rápido"
             required
+          />
+        </div>
+        <div className="fld" style={{ flex: "2 1 160px" }}>
+          <label className="lbl" htmlFor={`pd-${deviceId}`}>
+            Descripción (opcional)
+          </label>
+          <input
+            id={`pd-${deviceId}`}
+            className="inp"
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="ej. Agua caliente"
+            maxLength={60}
           />
         </div>
         <div className="fld" style={{ flex: "1 1 90px" }}>
@@ -277,6 +295,7 @@ function DeviceDetailModal({
         <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <h2 style={{ fontSize: 19, fontWeight: 700 }}>{device.ubicacion ?? "Sin ubicación"}</h2>
+            {device.codigo && <div className="mono small muted">Código {device.codigo}</div>}
             <div className="row" style={{ gap: 8, marginTop: 8 }}>
               <span className={`conn ${online ? "ok" : ""}`}>
                 <span className={`dot ${online ? "dot-ok" : ""}`} />
@@ -384,7 +403,10 @@ function DeviceCard({ device, onOpen }: { device: Device; onOpen: () => void }) 
   return (
     <article className="dev">
       <div className="dev-art">
-        <span className="bd bd-a dev-tag">{DEVICE_TIPO_LABELS[device.tipo]}</span>
+        <span className="bd bd-a dev-tag">
+          {DEVICE_TIPO_LABELS[device.tipo]}
+          {device.codigo ? ` · ${device.codigo}` : ""}
+        </span>
         {isLavanderia ? (
           <LaundryMachineIcon kind={device.tipo as "lavadora" | "secadora"} state={machineState} size={100} />
         ) : (

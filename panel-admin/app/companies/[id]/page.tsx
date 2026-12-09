@@ -138,6 +138,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
   const [modalidad, setModalidad] = useState<PricingModalidad>("tiempo");
   const [valor, setValor] = useState("");
   const [precio, setPrecio] = useState("");
+  const [descripcion, setDescripcion] = useState("");
   const [planError, setPlanError] = useState<string | null>(null);
 
   const plansQuery = useQuery({
@@ -152,6 +153,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
     setModalidad("tiempo");
     setValor("");
     setPrecio("");
+    setDescripcion("");
     setPlanError(null);
   }
 
@@ -161,6 +163,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
     setModalidad(plan.modalidad);
     setValor(String(plan.valor));
     setPrecio(String(plan.precio_centavos / 100));
+    setDescripcion(plan.descripcion ?? "");
     setPlanError(null);
   }
 
@@ -172,6 +175,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
         modalidad,
         valor: Number(valor),
         precio_centavos: Math.round(Number(precio) * 100),
+        descripcion: descripcion.trim() || null,
       }),
     onSuccess: () => {
       resetForm();
@@ -189,6 +193,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
         modalidad,
         valor: Number(valor),
         precio_centavos: Math.round(Number(precio) * 100),
+        descripcion: descripcion.trim() || null,
       }),
     onSuccess: () => {
       resetForm();
@@ -222,7 +227,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
               <div className="grow">
                 <div className="strong">{plan.nombre}</div>
                 <div className="small muted">
-                  {plan.valor} min
+                  {plan.valor} min{plan.descripcion ? ` · ${plan.descripcion}` : ""}
                 </div>
               </div>
               <span className="strong">{formatCentavos(plan.precio_centavos)}</span>
@@ -281,6 +286,19 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
             onChange={(e) => setNombre(e.target.value)}
             placeholder="ej. Lavado rápido"
             required
+          />
+        </div>
+        <div className="fld" style={{ flex: "2 1 160px" }}>
+          <label className="lbl" htmlFor={`pd-${deviceId}`}>
+            Descripción (opcional)
+          </label>
+          <input
+            id={`pd-${deviceId}`}
+            className="inp"
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="ej. Agua caliente"
+            maxLength={60}
           />
         </div>
         <div className="fld" style={{ flex: "1 1 90px" }}>
@@ -370,7 +388,7 @@ function DeviceAccordion({
             {device.ubicacion ?? "Sin ubicación"}
           </span>
           <span className="small muted">
-            {DEVICE_TIPO_LABELS[device.tipo]} · ID {device.id.slice(0, 8)}
+            {DEVICE_TIPO_LABELS[device.tipo]} · {device.codigo || `ID ${device.id.slice(0, 8)}`}
           </span>
         </span>
         <span className={`conn ${online ? "ok" : ""}`}>

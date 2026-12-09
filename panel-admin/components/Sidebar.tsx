@@ -16,7 +16,10 @@ const SUPER_ADMIN_NAV = [
 
 // empresa_admin/operador solo ven su propio portal — nunca la lista de
 // otras empresas, ni Lab, ni la doc técnica de la plataforma.
-const EMPRESA_NAV = [{ href: "/mi-empresa", label: "Mi empresa" }];
+const EMPRESA_NAV = [
+  { href: "/mi-empresa", label: "Mi empresa" },
+  { href: "/usuarios", label: "Usuarios" },
+];
 
 const ROLE_LABELS: Record<string, { badge: string; role: string }> = {
   super_admin: { badge: "SA", role: "Super Admin · acceso total" },

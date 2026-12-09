@@ -20,6 +20,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Para que el panel lea el nombre del archivo en las descargas de reportes.
+    expose_headers=["Content-Disposition"],
 )
 
 app.include_router(api_router)

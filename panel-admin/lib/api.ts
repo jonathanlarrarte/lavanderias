@@ -13,6 +13,12 @@ import type {
   DeviceTipo,
   DeviceWithCompany,
   EfipayCredentials,
+  EndUser,
+  EndUserCreated,
+  EndUserDetail,
+  EndUserEstado,
+  EndUserInput,
+  WalletMovimiento,
   MeCompany,
   PlatformInvoice,
   PricingModalidad,
@@ -59,7 +65,12 @@ async function request<T>(
     let message = `Error ${response.status}`;
     try {
       const body = await response.json();
-      message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      message =
+        typeof body.detail === "string"
+          ? body.detail
+          : typeof body.detail?.mensaje === "string"
+            ? body.detail.mensaje
+            : JSON.stringify(body.detail);
     } catch {
       // sin body JSON (ej. 422 de FastAPI sin content-type esperado) — se
       // deja el mensaje genérico.
@@ -69,6 +80,25 @@ async function request<T>(
 
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+/** Descarga un archivo autenticado (reportes) y lo guarda con el nombre que
+ * manda el backend en Content-Disposition. */
+export async function downloadFile(path: string): Promise<void> {
+  const token = getToken();
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) throw new ApiError(response.status, `Error ${response.status}`);
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "reporte";
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 export const api = {
@@ -193,6 +223,7 @@ export const api = {
       modalidad: PricingModalidad;
       valor: number;
       precio_centavos: number;
+      descripcion?: string | null;
     }
   ) =>
     request<PricingPlan>(`/api/v1/companies/${empresaId}/pricing-plans`, {
@@ -208,6 +239,7 @@ export const api = {
       modalidad: PricingModalidad;
       valor: number;
       precio_centavos: number;
+      descripcion: string | null;
     }>
   ) =>
     request<PricingPlan>(`/api/v1/companies/${empresaId}/pricing-plans/${planId}`, {
@@ -284,6 +316,7 @@ export const api = {
     modalidad: PricingModalidad;
     valor: number;
     precio_centavos: number;
+    descripcion?: string | null;
   }) =>
     request<PricingPlan>("/api/v1/me/pricing-plans", {
       method: "POST",
@@ -297,6 +330,7 @@ export const api = {
       modalidad: PricingModalidad;
       valor: number;
       precio_centavos: number;
+      descripcion: string | null;
     }>
   ) =>
     request<PricingPlan>(`/api/v1/me/pricing-plans/${planId}`, {
@@ -343,6 +377,46 @@ export const api = {
       `/api/v1/admin/devices/${deviceId}/test-session`,
       { method: "POST", body: JSON.stringify({ pricing_plan_id: pricingPlanId }) }
     ),
+
+  // --- Arrendatarios y wallet (portal de empresa) ---
+  listEndUsers: (params: { q?: string; estado?: EndUserEstado } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set("q", params.q);
+    if (params.estado) qs.set("estado", params.estado);
+    const suffix = qs.toString() ? `?${qs}` : "";
+    return request<EndUser[]>(`/api/v1/me/end-users${suffix}`);
+  },
+  getEndUser: (id: string) => request<EndUserDetail>(`/api/v1/me/end-users/${id}`),
+  createEndUser: (payload: EndUserInput & { password?: string }) =>
+    request<EndUserCreated>("/api/v1/me/end-users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateEndUser: (id: string, payload: EndUserInput) =>
+    request<EndUser>(`/api/v1/me/end-users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  approveEndUser: (id: string) =>
+    request<EndUser>(`/api/v1/me/end-users/${id}/aprobar`, { method: "POST" }),
+  rejectEndUser: (id: string) =>
+    request<EndUser>(`/api/v1/me/end-users/${id}/rechazar`, { method: "POST" }),
+  resetEndUserPassword: (id: string) =>
+    request<{ password_temporal: string }>(`/api/v1/me/end-users/${id}/reset-password`, {
+      method: "POST",
+    }),
+  deleteEndUser: (id: string) =>
+    request<void>(`/api/v1/me/end-users/${id}`, { method: "DELETE" }),
+  adjustEndUserBalance: (id: string, montoCentavos: number, motivo: string) =>
+    request<WalletMovimiento>(`/api/v1/me/end-users/${id}/ajustes`, {
+      method: "POST",
+      body: JSON.stringify({ monto_centavos: montoCentavos, motivo }),
+    }),
+  setMyRegistroAbierto: (registroAbierto: boolean) =>
+    request<{ registro_abierto: boolean }>("/api/v1/me/registro", {
+      method: "PATCH",
+      body: JSON.stringify({ registro_abierto: registroAbierto }),
+    }),
 };
 
 export async function apiHealthCheck(): Promise<boolean> {
