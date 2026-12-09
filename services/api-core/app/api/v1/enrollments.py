@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ca import get_ca_cert_pem
 from app.db import get_db
+from app.maquinas import maquinas_de_pi
 from app.models import Device, DeviceEnrollment
 from app.models.enums import EnrollmentStatus
 from app.schemas.enrollment import EnrollmentCreate, EnrollmentCreated, EnrollmentStatusOut
@@ -119,6 +120,7 @@ async def get_enrollment(
             tipo=device.tipo if device else None,
             codigo=device.codigo if device else None,
             nombre=(device.ubicacion or device.codigo) if device else None,
+            maquinas=await maquinas_de_pi(db, device) if device else None,
         )
 
     return EnrollmentStatusOut(id=enrollment.id, estado=enrollment.estado)

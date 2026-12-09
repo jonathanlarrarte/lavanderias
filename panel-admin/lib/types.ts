@@ -62,6 +62,10 @@ export interface Device {
   // local del device-agent (ver README, sección actuadores).
   pulso_ms: number | null;
   pulso_gap_ms: number | null;
+  // Segunda máquina de la misma Raspberry Pi (canal 2 del relé): apunta al
+  // dispositivo vinculado. null = es la Pi (canal 1).
+  principal_id?: string | null;
+  canal?: number;
 }
 
 export interface DeviceWithCompany extends Device {

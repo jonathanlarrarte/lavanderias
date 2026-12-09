@@ -23,6 +23,15 @@ class DeviceOut(BaseModel):
     created_at: datetime
     pulso_ms: int | None
     pulso_gap_ms: int | None
+    principal_id: uuid.UUID | None = None
+    canal: int = 1
+
+
+class SegundaMaquinaIn(BaseModel):
+    """Agrega la máquina del canal 2 a una Pi ya enrolada."""
+
+    tipo: DeviceType
+    ubicacion: str | None = Field(default=None, max_length=255)
 
 
 class DevicePulseUpdate(BaseModel):

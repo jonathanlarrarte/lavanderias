@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db_for_empresa_user, require_empresa_user
 from app.billing_helpers import ensure_device_license
 from app.ca import sign_device_csr
+from app.maquinas import agregar_segunda, avisar_config
 from app.models import (
     Company,
     CompanySubscription,
@@ -25,8 +26,7 @@ from app.models import (
     SubscriptionPlan,
 )
 from app.models.enums import EnrollmentStatus, SubscriptionStatus
-from app.mqtt_outbound import avisar_config
-from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate
+from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate, SegundaMaquinaIn
 from app.schemas.enrollment import EnrollmentLink
 from app.schemas.me import MeCompanyOut
 from app.schemas.pricing_plan import PricingPlanCreate, PricingPlanOut, PricingPlanUpdate
@@ -201,7 +201,7 @@ async def update_my_device_pulse(
     await db.flush()
     await db.refresh(device)
     if payload.tipo is not None:
-        await avisar_config(device)
+        await avisar_config(db, device)
     return device
 
 
@@ -225,7 +225,32 @@ async def delete_my_device(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="El ID no coincide con el del dispositivo — no se borró nada.",
         )
+    if device.principal_id is not None:
+        # Era la segunda máquina: la Pi vuelve a mostrar una sola.
+        await avisar_config(db, device, sin=device.id)
     await db.delete(device)
+    await db.flush()
+
+
+@router.post(
+    "/devices/{device_id}/segunda-maquina",
+    response_model=DeviceOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_my_second_machine(
+    device_id: str,
+    payload: SegundaMaquinaIn,
+    empresa_id: uuid.UUID = Depends(require_empresa_user),
+    db: AsyncSession = Depends(get_db_for_empresa_user),
+) -> Device:
+    """El "+" de la ficha del dispositivo (self-service): cuenta para el
+    tope de dispositivos del plan, igual que un alta normal."""
+    await _check_device_limit(empresa_id, db)
+    segunda = await agregar_segunda(db, device_id, payload.tipo, payload.ubicacion)
+    principal = await db.get(Device, segunda.principal_id)
+    assert principal is not None
+    await avisar_config(db, principal)
+    return segunda
 
 
 @router.get("/pricing-plans", response_model=list[PricingPlanOut])

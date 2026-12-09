@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import { AdmShell } from "@/components/AdmShell";
 import { AuthGuard } from "@/components/AuthGuard";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
-import { DevicePulseConfig } from "@/components/DevicePulseConfig";
+import { SegundaMaquina } from "@/components/SegundaMaquina";
 import { LaundryMachineIcon } from "@/components/LaundryMachineIcon";
 import { LinkDeviceDrawer } from "@/components/LinkDeviceDrawer";
 import { api, ApiError } from "@/lib/api";
@@ -251,30 +251,19 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
 
 function DeviceDetailModal({
   device,
+  devices,
   deviceStats,
   onClose,
 }: {
   device: Device;
+  devices: Device[];
   deviceStats?: DeviceSessionStats;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [pulseError, setPulseError] = useState<string | null>(null);
   const [showDelete, setShowDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const online = isDeviceOnline(device.ultimo_heartbeat_at);
-
-  const pulseMutation = useMutation({
-    mutationFn: (vars: { pulsoMs: number | null; pulsoGapMs: number | null }) =>
-      api.updateMyDevicePulse(device.id, vars.pulsoMs, vars.pulsoGapMs),
-    onSuccess: () => {
-      setPulseError(null);
-      queryClient.invalidateQueries({ queryKey: ["me", "devices"] });
-    },
-    onError: (err) => {
-      setPulseError(err instanceof ApiError ? err.message : "Error guardando el pulso");
-    },
-  });
 
   const deleteMutation = useMutation({
     mutationFn: (confirmId: string) => api.deleteMyDevice(device.id, confirmId),
@@ -337,11 +326,14 @@ function DeviceDetailModal({
         )}
 
         <hr className="rule" />
-        <DevicePulseConfig
+        <SegundaMaquina
           device={device}
-          saving={pulseMutation.isPending}
-          error={pulseError}
-          onSave={(pulsoMs, pulsoGapMs) => pulseMutation.mutate({ pulsoMs, pulsoGapMs })}
+          devices={devices}
+          agregar={async (tipo, ubicacion) => {
+            await api.addMySecondMachine(device.id, tipo, ubicacion);
+            await queryClient.invalidateQueries({ queryKey: ["me", "devices"] });
+            await queryClient.invalidateQueries({ queryKey: ["me", "company"] });
+          }}
         />
 
         <hr className="rule" />
@@ -385,7 +377,16 @@ function DeviceDetailModal({
   );
 }
 
-function DeviceCard({ device, onOpen }: { device: Device; onOpen: () => void }) {
+function DeviceCard({
+  device,
+  devices,
+  onOpen,
+}: {
+  device: Device;
+  devices: Device[];
+  onOpen: () => void;
+}) {
+  const puedeSegunda = !device.principal_id && !devices.some((d) => d.principal_id === device.id);
   const online = isDeviceOnline(device.ultimo_heartbeat_at);
   const isLavanderia = device.tipo === "lavadora" || device.tipo === "secadora";
   const pill = isLavanderia
@@ -402,11 +403,29 @@ function DeviceCard({ device, onOpen }: { device: Device; onOpen: () => void }) 
 
   return (
     <article className="dev">
-      <div className="dev-art">
+      <div className="dev-art" style={{ position: "relative" }}>
         <span className="bd bd-a dev-tag">
           {DEVICE_TIPO_LABELS[device.tipo]}
           {device.codigo ? ` · ${device.codigo}` : ""}
+          {device.principal_id ? " · Botón 2" : ""}
         </span>
+        {puedeSegunda && (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label="Agregar segunda máquina a este dispositivo"
+            title="Agregar segunda máquina (lavadora o secadora) a esta Raspberry Pi"
+            style={{
+              position: "absolute", top: 10, right: 10, width: 34, height: 34, borderRadius: "50%",
+              border: "1px solid var(--line, rgba(0,0,0,.12))", background: "var(--card, #fff)",
+              display: "grid", placeItems: "center", cursor: "pointer", color: "var(--accent)",
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        )}
         {isLavanderia ? (
           <LaundryMachineIcon kind={device.tipo as "lavadora" | "secadora"} state={machineState} size={100} />
         ) : (
@@ -616,7 +635,7 @@ function MiEmpresaContent() {
         ) : (
           <div className="devs">
             {filteredDevices.map((device) => (
-              <DeviceCard key={device.id} device={device} onOpen={() => setSelectedDeviceId(device.id)} />
+              <DeviceCard key={device.id} device={device} devices={devices} onOpen={() => setSelectedDeviceId(device.id)} />
             ))}
             {!atLimit && company && company.max_devices > 0 && (
               <button type="button" className="dev-add" onClick={() => setDrawerOpen(true)}>
@@ -657,6 +676,7 @@ function MiEmpresaContent() {
           return (
             <DeviceDetailModal
               device={selected}
+              devices={devices}
               deviceStats={stats?.por_dispositivo.find((d) => d.device_id === selected.id)}
               onClose={() => setSelectedDeviceId(null)}
             />

@@ -12,6 +12,7 @@ from app.ca import sign_device_csr
 from app.core.crypto import encrypt_secret
 from app.core.security import generate_api_key, hash_password
 from app.db import get_admin_db
+from app.maquinas import agregar_segunda, config_pi, enviar_config
 from app.models import (
     ApiKey,
     Company,
@@ -31,7 +32,7 @@ from app.models.enums import (
     SubscriptionStatus,
     UserRole,
 )
-from app.mqtt_outbound import avisar_config, publish_outbound
+from app.mqtt_outbound import publish_outbound
 from app.schemas.billing import (
     CompanySubscriptionCreate,
     CompanySubscriptionOut,
@@ -53,7 +54,7 @@ from app.schemas.company import (
     CompanyUserPasswordReset,
     CompanyUserUpdate,
 )
-from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate
+from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate, SegundaMaquinaIn
 from app.schemas.enrollment import EnrollmentLink
 from app.schemas.pricing_plan import PricingPlanCreate, PricingPlanOut, PricingPlanUpdate
 from app.schemas.stats import CompanyStatsOut
@@ -519,9 +520,11 @@ async def update_company_device_pulse(
 
     device.pulso_ms = payload.pulso_ms
     device.pulso_gap_ms = payload.pulso_gap_ms
+    await db.flush()
+    config = await config_pi(db, device) if payload.tipo is not None else None
     await db.commit()
-    if payload.tipo is not None:
-        await avisar_config(device)
+    if config is not None:
+        await enviar_config(config)
     return device
 
 
@@ -551,8 +554,38 @@ async def delete_company_device(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="El ID no coincide con el del dispositivo — no se borró nada.",
         )
+    # Era la segunda máquina: la Pi vuelve a mostrar una sola.
+    config = await config_pi(db, device, sin=device.id) if device.principal_id else None
     await db.delete(device)
     await db.commit()
+    if config is not None:
+        await enviar_config(config)
+
+
+@router.post(
+    "/{empresa_id}/devices/{device_id}/segunda-maquina",
+    response_model=DeviceOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_super_admin)],
+)
+async def add_company_second_machine(
+    empresa_id: str,
+    device_id: str,
+    payload: SegundaMaquinaIn,
+    db: AsyncSession = Depends(get_admin_db),
+) -> Device:
+    """El "+" de la ficha del dispositivo: suma la máquina del canal 2 a
+    una Pi ya enrolada, sin otro código de vinculación."""
+    principal = await db.get(Device, device_id)
+    if principal is None or str(principal.empresa_id) != empresa_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Dispositivo no encontrado"
+        )
+    segunda = await agregar_segunda(db, principal.id, payload.tipo, payload.ubicacion)
+    config = await config_pi(db, principal)
+    await db.commit()
+    await enviar_config(config)
+    return segunda
 
 
 @router.get(

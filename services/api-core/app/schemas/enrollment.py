@@ -33,6 +33,9 @@ class EnrollmentStatusOut(BaseModel):
     tipo: DeviceType | None = None
     codigo: str | None = None
     nombre: str | None = None
+    # Máquinas de esta Pi por canal (1 = este device, 2 = la segunda si
+    # ya se agregó con el "+" del panel). Ver app/maquinas.py.
+    maquinas: list[dict] | None = None
 
 
 class EnrollmentLink(BaseModel):

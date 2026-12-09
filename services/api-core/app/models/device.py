@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Enum, FetchedValue, ForeignKey, Integer, String
+from sqlalchemy import DateTime, Enum, FetchedValue, ForeignKey, Integer, SmallInteger, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,7 +21,7 @@ class Device(Base, UUIDPkMixin, TenantMixin, TimestampMixin):
     estado: Mapped[DeviceStatus] = mapped_column(
         Enum(DeviceStatus, name="device_status"), nullable=False, default=DeviceStatus.idle
     )
-    ultimo_heartbeat_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    ultimo_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Timing del pulso de "coin-in" que emite device-agent al confirmar un
     # pago en modalidad "intentos" (ver app/payment_sessions.py,
     # device-agent/app/actuators.py) — NULL = el device usa su propio
@@ -30,6 +30,12 @@ class Device(Base, UUIDPkMixin, TenantMixin, TimestampMixin):
     # queda configurable por dispositivo, no una sola env var global.
     pulso_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pulso_gap_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Segunda máquina de la misma Raspberry Pi (migración 0017): apunta al
+    # device enrolado de la Pi y usa el canal 2 del relé. NULL = es la Pi.
+    principal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="CASCADE"), nullable=True
+    )
+    canal: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="1")
 
 
 class PricingPlan(Base, UUIDPkMixin, TenantMixin, TimestampMixin):

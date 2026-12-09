@@ -1127,14 +1127,18 @@ export default function DocsPage() {
               </ol>
               <Callout kind="why">
                 <p>
-                  <strong className="text-ink">Dos máquinas en una Pi = dos dispositivos.</strong>{" "}
-                  Con <Code>CANALES=2</Code>, el agente enrola cada canal por separado: muestra
-                  &quot;Vincular máquina 1 de 2&quot; y, al vincularla, &quot;2 de 2&quot; con otro
-                  código. Cada canal tiene su certificado, su conexión MQTT y su tipo
-                  (cualquier combinación: lavadora+secadora, dos lavadoras…). La respuesta del
-                  enrolamiento le entrega a la Pi el tipo, el código y el nombre para dibujar la
-                  pantalla; si después se cambia el tipo desde el panel, le llega por MQTT
-                  (comando <Code>config</Code>) sin volver a enrolar.
+                  <strong className="text-ink">Dos máquinas en una Pi = un solo enrolamiento.</strong>{" "}
+                  La Pi se vincula una vez (un código) y queda como la máquina del canal 1. La
+                  segunda se agrega con el botón <Code>+</Code> de la tarjeta del dispositivo{" "}
+                  (<Code>{"POST /me/devices/{id}/segunda-maquina"}</Code> o{" "}
+                  <Code>{"POST /companies/{id}/devices/{device_id}/segunda-maquina"}</Code>): es
+                  un dispositivo normal (su QR, sus ciclos, su licencia) con{" "}
+                  <Code>principal_id</Code> = la Pi y <Code>canal = 2</Code>. mqtt-bridge enruta sus
+                  sesiones y comandos al tópico de la Pi con <Code>&quot;canal&quot;: 2</Code>, y un
+                  solo heartbeat mantiene en línea a las dos. Cada vez que se agrega, borra o
+                  reclasifica una máquina, la Pi recibe el comando <Code>config</Code> con la lista
+                  completa y redibuja la pantalla sin reiniciar. El payload se arma antes del
+                  commit: el bypass de RLS es local a la transacción.
                 </p>
               </Callout>
             </section>
@@ -1412,7 +1416,7 @@ apt-get install -y git
 git clone -b spinpay https://github.com/jonathanlarrarte/agent-lavanderias.git /opt/spinpay-agent
 cd /opt/spinpay-agent
 ./scripts/limpiar-agente-viejo.sh             # solo si tenía el agente anterior
-./scripts/bootstrap-pi.sh --canales 2 --aligerar`}</Pre>
+./scripts/bootstrap-pi.sh --aligerar`}</Pre>
               <p className="my-3 max-w-[68ch] text-[15px] text-ink-dim">
                 El instalador pone <Code>uv</Code> + Python 3.12 (aislado del Python del
                 sistema), habilita SPI, instala solo las dependencias necesarias, escribe{" "}
@@ -1420,7 +1424,6 @@ cd /opt/spinpay-agent
                 <Code>spinpay-agent</Code> arrancando solo en cada boot. Opciones:
               </p>
               <ul className="my-3 max-w-[64ch] list-disc space-y-1.5 pl-5 text-[15px] text-ink-dim marker:text-ink-faint">
-                <li><Code>--canales 1|2</Code>: cuántas máquinas controla la Pi.</li>
                 <li>
                   <Code>--aligerar</Code>: desactiva lo que no se usa (bluetooth, impresoras,
                   tareas apt diarias) y limita los logs a 30 MB, para dejar CPU y SD
@@ -1637,17 +1640,25 @@ cd /opt/spinpay-agent
                 </li>
               </ul>
               <p className="my-3 max-w-[68ch] text-[15px] text-ink-dim">
-                Con 2 máquinas se repite con el segundo código que aparece en pantalla. Después,
-                cargar los planes (ciclos) de cada máquina: nombre, descripción, minutos y precio.
+                Si la Pi controla también una secadora (o una segunda lavadora), se pulsa el{" "}
+                <Code>+</Code> de la tarjeta del dispositivo y se elige tipo y nombre: no hay
+                segundo código. La pantalla pasa a mostrar dos pestañas (ej. Lavadora / Secadora)
+                con el QR de la elegida; los botones físicos cambian de pestaña. Después, cargar
+                los planes (ciclos) de cada máquina: nombre, descripción, minutos y precio
+                (ej. lavado 30 min, lavado 60 min, secado 15 min). El vecino elige uno y la wallet
+                descuenta ese precio; el relé de esa máquina queda encendido los minutos del
+                ciclo. La configuración de pulso (<Code>pulso_ms</Code>) ya no se muestra: el
+                firmware nuevo mantiene el relé durante todo el ciclo.
               </p>
               <Callout kind="why">
                 <p>
                   <strong className="text-ink">¿Se vinculó con el tipo equivocado?</strong> No hace
                   falta borrarla: <Code>{"PATCH /companies/{id}/devices/{device_id}"}</Code> (o{" "}
                   <Code>{"PATCH /me/devices/{id}"}</Code>) acepta <Code>tipo</Code>, y la Pi
-                  actualiza el ícono de la pantalla al instante. Para volver a enrolar un solo
-                  canal: <Code>systemctl stop spinpay-agent && rm -rf
-                  /var/lib/spinpay-agent/canal2 && systemctl start spinpay-agent</Code>.
+                  actualiza el ícono de la pantalla al instante. Para volver a enrolar la Pi:{" "}
+                  <Code>systemctl stop spinpay-agent && rm -f
+                  /var/lib/spinpay-agent/identity.json && systemctl start spinpay-agent</Code>; la
+                  segunda máquina se quita o agrega desde el panel.
                 </p>
               </Callout>
             </section>

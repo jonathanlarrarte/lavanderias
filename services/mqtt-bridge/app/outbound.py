@@ -18,13 +18,30 @@ import json
 import structlog
 from gmqtt import Client as MQTTClient
 from redis.asyncio import Redis
+from sqlalchemy import text
 
 from app.config import settings
+from app.db import tenant_connection
 from app.topics import build
 
 logger = structlog.get_logger()
 
 CHANNEL = "mqtt:outbound"
+
+
+async def _enrutar(empresa_id: str, device_id: str, payload: dict) -> tuple[str, dict]:
+    """La segunda máquina de una Pi (devices.principal_id, alembic 0017) no
+    tiene conexión MQTT propia: sus mensajes van por el topic de la Pi con
+    `canal: 2`, para que el agente encienda el relé correcto."""
+    async with tenant_connection(empresa_id) as conn:
+        fila = (
+            await conn.execute(
+                text("SELECT principal_id, canal FROM devices WHERE id = :id"), {"id": device_id}
+            )
+        ).first()
+    if fila is None or fila.principal_id is None:
+        return device_id, payload
+    return str(fila.principal_id), {**payload, "canal": fila.canal}
 
 
 async def run_outbound_listener(mqtt_client: MQTTClient) -> None:
@@ -38,12 +55,15 @@ async def run_outbound_listener(mqtt_client: MQTTClient) -> None:
             continue
         try:
             data = json.loads(message["data"])
+            device_id, payload_dict = await _enrutar(
+                data["empresa_id"], data["device_id"], data["payload"]
+            )
             topic = build(
                 empresa_id=data["empresa_id"],
-                device_id=data["device_id"],
+                device_id=device_id,
                 suffix=data["topic_suffix"],
             )
-            payload = json.dumps(data["payload"]).encode("utf-8")
+            payload = json.dumps(payload_dict).encode("utf-8")
             mqtt_client.publish(topic, payload, qos=1)
             logger.info("outbound_publicado", topic=topic)
         except Exception:

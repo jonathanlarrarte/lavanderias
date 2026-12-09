@@ -6,8 +6,8 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { AdmShell } from "@/components/AdmShell";
 import { AuthGuard } from "@/components/AuthGuard";
+import { SegundaMaquina } from "@/components/SegundaMaquina";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
-import { DevicePulseConfig } from "@/components/DevicePulseConfig";
 import { LinkDeviceDrawer } from "@/components/LinkDeviceDrawer";
 import { RevealSecret } from "@/components/RevealSecret";
 import { api, ApiError } from "@/lib/api";
@@ -102,32 +102,6 @@ function ConnectCommand({
         código de emparejamiento que muestra su pantalla se vincula desde el paso 2, arriba.
       </p>
     </div>
-  );
-}
-
-function DevicePulseConfigSection({ empresaId, device }: { empresaId: string; device: Device }) {
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-
-  const pulseMutation = useMutation({
-    mutationFn: (vars: { pulsoMs: number | null; pulsoGapMs: number | null }) =>
-      api.updateCompanyDevicePulse(empresaId, device.id, vars.pulsoMs, vars.pulsoGapMs),
-    onSuccess: () => {
-      setError(null);
-      queryClient.invalidateQueries({ queryKey: ["companies", empresaId, "devices"] });
-    },
-    onError: (err) => {
-      setError(err instanceof ApiError ? err.message : "Error guardando el pulso");
-    },
-  });
-
-  return (
-    <DevicePulseConfig
-      device={device}
-      saving={pulseMutation.isPending}
-      error={error}
-      onSave={(pulsoMs, pulsoGapMs) => pulseMutation.mutate({ pulsoMs, pulsoGapMs })}
-    />
   );
 }
 
@@ -356,10 +330,12 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
 function DeviceAccordion({
   empresaId,
   device,
+  devices,
   hasKey,
 }: {
   empresaId: string;
   device: Device;
+  devices: Device[];
   hasKey: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -389,6 +365,7 @@ function DeviceAccordion({
           </span>
           <span className="small muted">
             {DEVICE_TIPO_LABELS[device.tipo]} · {device.codigo || `ID ${device.id.slice(0, 8)}`}
+            {device.principal_id ? " · botón 2" : ""}
           </span>
         </span>
         <span className={`conn ${online ? "ok" : ""}`}>
@@ -402,7 +379,14 @@ function DeviceAccordion({
       </summary>
       <div className="acc-b">
         <ConnectCommand empresaId={empresaId} deviceId={device.id} hasKey={hasKey} online={online} />
-        <DevicePulseConfigSection empresaId={empresaId} device={device} />
+        <SegundaMaquina
+          device={device}
+          devices={devices}
+          agregar={async (tipo, ubicacion) => {
+            await api.addCompanySecondMachine(empresaId, device.id, tipo, ubicacion);
+            await queryClient.invalidateQueries({ queryKey: ["companies", empresaId, "devices"] });
+          }}
+        />
         <DevicePricingPlans empresaId={empresaId} deviceId={device.id} />
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button
@@ -1132,7 +1116,13 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
         {devicesQuery.data && devicesQuery.data.length > 0 && (
           <div className="stack">
             {devicesQuery.data.map((device) => (
-              <DeviceAccordion key={device.id} empresaId={empresaId} device={device} hasKey={hasActiveKey} />
+              <DeviceAccordion
+                key={device.id}
+                empresaId={empresaId}
+                device={device}
+                devices={devicesQuery.data ?? []}
+                hasKey={hasActiveKey}
+              />
             ))}
           </div>
         )}

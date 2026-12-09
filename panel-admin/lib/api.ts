@@ -351,6 +351,16 @@ export const api = {
 
   // Irreversible — confirmId tiene que ser el UUID completo del device
   // (ver DELETE /me/devices/{id}, el backend lo revalida).
+  addMySecondMachine: (deviceId: string, tipo: DeviceTipo, ubicacion: string) =>
+    request<Device>(`/api/v1/me/devices/${deviceId}/segunda-maquina`, {
+      method: "POST",
+      body: JSON.stringify({ tipo, ubicacion: ubicacion || null }),
+    }),
+  addCompanySecondMachine: (empresaId: string, deviceId: string, tipo: DeviceTipo, ubicacion: string) =>
+    request<Device>(`/api/v1/companies/${empresaId}/devices/${deviceId}/segunda-maquina`, {
+      method: "POST",
+      body: JSON.stringify({ tipo, ubicacion: ubicacion || null }),
+    }),
   deleteMyDevice: (deviceId: string, confirmId: string) =>
     request<void>(`/api/v1/me/devices/${deviceId}?confirm_id=${encodeURIComponent(confirmId)}`, {
       method: "DELETE",
