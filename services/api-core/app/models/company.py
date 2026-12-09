@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -41,6 +41,8 @@ class Company(Base, UUIDPkMixin, TimestampMixin):
     efipay_client_secret_encrypted: Mapped[str | None] = mapped_column(String, nullable=True)
     efipay_webhook_token_encrypted: Mapped[str | None] = mapped_column(String, nullable=True)
     efipay_office_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Si la empresa aparece en la lista para registrarse desde la PWA.
+    registro_abierto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # timezone=True explícito — a diferencia de mp_connected_at arriba
     # (naive, nunca ejercitado en la práctica porque el Connect de MP sigue
     # bloqueado), este sí se escribe en cada alta/edición real, y

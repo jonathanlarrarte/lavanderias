@@ -1,15 +1,18 @@
 import uuid
+from typing import Any
 
 import structlog
 from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import efipay
 from app.db import get_admin_db
-from app.models import Company, PricingPlan, Transaction, WebhookLog
-from app.models.enums import SessionStatus, WebhookOrigin
+from app.models import Company, PricingPlan, Transaction, WalletRecarga, WebhookLog
+from app.models.enums import SessionStatus, WalletRecargaEstado, WebhookOrigin
 from app.payment_sessions import expire_if_needed, load_session_by_reference, mark_session_paid
+from app.wallet import acreditar_recarga
 
 logger = structlog.get_logger()
 
@@ -45,6 +48,9 @@ async def efipay_webhook(request: Request, db: AsyncSession = Depends(get_admin_
     references = checkout.get("advanced_option", {}).get("references") or []
     reference = references[0] if references else None
     estado_efipay = transaction.get("status")
+
+    if reference and reference.startswith("rec_"):
+        return await _webhook_recarga(db, payload, raw_body, signature, reference, estado_efipay)
 
     session = await load_session_by_reference(reference, db) if reference else None
     company = await db.get(Company, session.empresa_id) if session else None
@@ -133,5 +139,55 @@ async def efipay_webhook(request: Request, db: AsyncSession = Depends(get_admin_
             "efipay_webhook_no_aprobado", session_id=str(session.id), estado_efipay=estado_efipay
         )
 
+    await db.commit()
+    return {"ok": True}
+
+
+async def _webhook_recarga(
+    db: AsyncSession,
+    payload: dict[str, Any],
+    raw_body: bytes,
+    signature: str | None,
+    reference: str,
+    estado_efipay: str | None,
+) -> dict[str, Any]:
+    """Recarga de wallet (referencia "rec_..."). Mismo orden que las
+    sesiones: buscar la recarga → su empresa → validar la firma con el
+    token de ESA empresa → loguear → actuar. Acreditar es idempotente."""
+    result = await db.execute(select(WalletRecarga).where(WalletRecarga.referencia == reference))
+    recarga = result.scalar_one_or_none()
+    company = await db.get(Company, recarga.empresa_id) if recarga else None
+    firma_valida = (
+        company is not None and efipay.verify_webhook_signature(raw_body, signature, company)
+    )
+    db.add(
+        WebhookLog(
+            origen=WebhookOrigin.efipay_cliente_final,
+            payload_raw=payload,
+            firma_valida=firma_valida,
+        )
+    )
+    await db.flush()
+    if recarga is None:
+        logger.warning("efipay_webhook_recarga_no_encontrada", reference=reference)
+        await db.commit()
+        return {"ok": False, "reason": "recarga_no_encontrada"}
+    if not firma_valida:
+        logger.warning("efipay_webhook_recarga_firma_invalida", recarga_id=str(recarga.id))
+        await db.commit()
+        return {"ok": False, "reason": "firma_invalida"}
+    if estado_efipay == "Aprobada":
+        acreditada = await acreditar_recarga(db, recarga.id, metodo="Efí Pay")
+        logger.info(
+            "efipay_webhook_recarga_aprobada", recarga_id=str(recarga.id), acreditada=acreditada
+        )
+    elif estado_efipay and recarga.estado == WalletRecargaEstado.pendiente:
+        # Igual que las sesiones: un rechazo no cierra la recarga (Efí Pay
+        # deja reintentar desde la misma página); solo se loguea.
+        logger.info(
+            "efipay_webhook_recarga_no_aprobada",
+            recarga_id=str(recarga.id),
+            estado_efipay=estado_efipay,
+        )
     await db.commit()
     return {"ok": True}

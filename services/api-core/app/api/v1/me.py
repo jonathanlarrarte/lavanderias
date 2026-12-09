@@ -87,6 +87,7 @@ async def get_my_company(
         nombre=company.nombre,
         nit=company.nit,
         ambiente=company.ambiente,
+        registro_abierto=company.registro_abierto,
         plan_nombre=plan.nombre if plan else None,
         max_devices=plan.max_devices if plan else 0,
         device_count=device_count,
@@ -252,6 +253,7 @@ async def create_my_pricing_plan(
         modalidad=payload.modalidad,
         valor=payload.valor,
         precio_centavos=payload.precio_centavos,
+        descripcion=payload.descripcion,
     )
     db.add(plan)
     await db.flush()
@@ -278,6 +280,8 @@ async def update_my_pricing_plan(
         plan.valor = payload.valor
     if payload.precio_centavos is not None:
         plan.precio_centavos = payload.precio_centavos
+    if "descripcion" in payload.model_fields_set:
+        plan.descripcion = payload.descripcion
     await db.flush()
     await db.refresh(plan)
     return plan

@@ -14,6 +14,7 @@ class MeCompanyOut(BaseModel):
     nombre: str
     nit: str
     ambiente: CompanyAmbiente
+    registro_abierto: bool
     plan_nombre: str | None
     max_devices: int
     device_count: int

@@ -11,6 +11,10 @@ from app.config import get_settings
 
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRES_MINUTES = 60 * 12  # 12hs — sesión de panel admin, no un token de vida larga
+# Arrendatarios (PWA en el celular): sesión larga para no pedir login cada día.
+# Igual se revalida el estado de la cuenta en cada request (ver
+# get_current_end_user), así que suspender/eliminar corta el acceso al toque.
+JWT_ARRENDATARIO_EXPIRES_MINUTES = 60 * 24 * 30
 
 # Hash bcrypt válido de una contraseña que nadie tiene — usado por
 # POST /auth/login para correr un verify_password() de tiempo equivalente
@@ -46,9 +50,15 @@ def verify_password(raw_password: str, password_hash: str) -> bool:
     return bcrypt.checkpw(password_bytes, password_hash.encode("utf-8"))
 
 
-def create_access_token(*, user_id: uuid.UUID, empresa_id: uuid.UUID | None, rol: str) -> str:
+def create_access_token(
+    *,
+    user_id: uuid.UUID,
+    empresa_id: uuid.UUID | None,
+    rol: str,
+    expires_minutes: int = JWT_EXPIRES_MINUTES,
+) -> str:
     settings = get_settings()
-    expires_at = datetime.now(UTC) + timedelta(minutes=JWT_EXPIRES_MINUTES)
+    expires_at = datetime.now(UTC) + timedelta(minutes=expires_minutes)
     claims = {
         "sub": str(user_id),
         "empresa_id": str(empresa_id) if empresa_id else None,

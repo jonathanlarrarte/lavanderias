@@ -10,6 +10,7 @@ from app.models.company import ApiKey, Company, User
 from app.models.device import Device, PricingPlan
 from app.models.enrollment import DeviceEnrollment
 from app.models.session import PaymentSession, Transaction, UsageEvent, WebhookLog
+from app.models.wallet import EndUser, WalletMovimiento, WalletRecarga
 
 __all__ = [
     "Base",
@@ -22,6 +23,9 @@ __all__ = [
     "Transaction",
     "UsageEvent",
     "WebhookLog",
+    "EndUser",
+    "WalletMovimiento",
+    "WalletRecarga",
     "SubscriptionPlan",
     "CompanySubscription",
     "DeviceLicense",

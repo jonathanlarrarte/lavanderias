@@ -15,6 +15,7 @@ class DeviceOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    codigo: str
     tipo: DeviceType
     ubicacion: str | None
     estado: DeviceStatus

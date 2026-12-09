@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.core.security import decode_access_token, hash_api_key
 from app.db import get_admin_db, get_tenant_db
-from app.models import ApiKey
+from app.models import ApiKey, EndUser
+from app.models.enums import EndUserEstado
 
 
 async def require_bootstrap_secret(
@@ -121,3 +122,55 @@ async def get_db_for_current_empresa(
     una sesión con RLS ya activado para la empresa de la API key."""
     async for session in get_tenant_db(empresa_id):
         yield session
+
+
+# ---------------------------------------------------------------------------
+# Arrendatarios (PWA). JWT con rol "arrendatario": sub = end_users.id,
+# empresa_id = su empresa. require_super_admin / require_empresa_user ya
+# rechazan este rol, así que un token de la app nunca entra al panel.
+# ---------------------------------------------------------------------------
+
+
+async def require_arrendatario(
+    claims: dict[str, Any] = Depends(get_current_user_claims),
+) -> tuple[uuid.UUID, uuid.UUID]:
+    if claims.get("rol") != "arrendatario" or not claims.get("empresa_id"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Requiere sesión de la app"
+        )
+    return uuid.UUID(claims["sub"]), uuid.UUID(claims["empresa_id"])
+
+
+async def get_db_for_arrendatario(
+    ids: tuple[uuid.UUID, uuid.UUID] = Depends(require_arrendatario),
+) -> AsyncIterator[AsyncSession]:
+    async for session in get_tenant_db(ids[1]):
+        yield session
+
+
+async def get_current_end_user(
+    ids: tuple[uuid.UUID, uuid.UUID] = Depends(require_arrendatario),
+    db: AsyncSession = Depends(get_db_for_arrendatario),
+) -> EndUser:
+    """Revalida en cada request: una cuenta suspendida/eliminada después de
+    emitido el token deja de funcionar al instante, sin esperar a que el
+    JWT expire."""
+    user = await db.get(EndUser, ids[0])
+    if user is None or user.eliminado_at is not None or user.estado != EndUserEstado.aprobado:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Sesión no válida"
+        )
+    return user
+
+
+async def require_empresa_admin(
+    claims: dict[str, Any] = Depends(get_current_user_claims),
+) -> uuid.UUID:
+    """Solo empresa_admin (no operador): operaciones que mueven plata o
+    crean/borran cuentas de arrendatarios. Devuelve el users.id del admin
+    para dejarlo registrado en el movimiento."""
+    if claims.get("rol") != "empresa_admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Requiere rol empresa_admin"
+        )
+    return uuid.UUID(claims["sub"])

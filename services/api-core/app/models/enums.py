@@ -93,3 +93,26 @@ class EnrollmentStatus(enum.StrEnum):
     emitido = "emitido"  # cert ya firmado, esperando que el device lo retire
     retirado = "retirado"  # device ya se lo llevó — no se vuelve a servir
     expirado = "expirado"
+
+
+class EndUserEstado(enum.StrEnum):
+    """Arrendatario de la PWA. Se registra solo y queda `pendiente` hasta
+    que un admin de su empresa lo aprueba; solo `aprobado` puede loguearse."""
+
+    pendiente = "pendiente"
+    aprobado = "aprobado"
+    rechazado = "rechazado"
+    suspendido = "suspendido"
+
+
+class WalletRecargaEstado(enum.StrEnum):
+    pendiente = "pendiente"
+    aprobada = "aprobada"
+    rechazada = "rechazada"
+    expirada = "expirada"
+
+
+class WalletMovimientoTipo(enum.StrEnum):
+    recarga = "recarga"  # +, pago aprobado en Efí Pay
+    uso = "uso"  # -, ciclo de máquina pagado con la wallet
+    ajuste = "ajuste"  # +/-, manual de un admin de la empresa, con motivo

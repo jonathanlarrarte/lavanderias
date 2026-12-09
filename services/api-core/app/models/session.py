@@ -38,6 +38,10 @@ class PaymentSession(Base, UUIDPkMixin, TenantMixin):
     # cliente (GET /checkout/{qr_token}, que ya refresca solo) es lo que
     # de verdad confirma el pago hoy.
     efipay_payment_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Arrendatario que arrancó el ciclo pagando con su wallet (NULL = checkout web).
+    end_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("end_users.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class Transaction(Base, UUIDPkMixin, TenantMixin):

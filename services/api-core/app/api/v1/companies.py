@@ -46,6 +46,7 @@ from app.schemas.company import (
     CompanyCreated,
     CompanyEfipayUpdate,
     CompanyOut,
+    CompanyRegistroUpdate,
     CompanyUserCreate,
     CompanyUserCreated,
     CompanyUserOut,
@@ -153,6 +154,7 @@ async def create_company(
         nombre=company.nombre,
         nit=company.nit,
         ambiente=company.ambiente,
+        registro_abierto=company.registro_abierto,
         created_at=company.created_at,
         efipay_configured=company.efipay_configured,
         admin_email=admin_user.email,
@@ -219,6 +221,24 @@ async def delete_company(
         )
     await db.delete(company)
     await db.commit()
+
+
+@router.patch(
+    "/{empresa_id}/registro",
+    response_model=CompanyOut,
+    dependencies=[Depends(require_super_admin)],
+)
+async def update_company_registro(
+    empresa_id: str, payload: CompanyRegistroUpdate, db: AsyncSession = Depends(get_admin_db)
+) -> Company:
+    """Abre/cierra el registro de arrendatarios desde la PWA (si la empresa
+    aparece en la lista de GET /app/empresas)."""
+    company = await db.get(Company, empresa_id)
+    if company is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
+    company.registro_abierto = payload.registro_abierto
+    await db.commit()
+    return company
 
 
 @router.patch(
@@ -581,6 +601,7 @@ async def create_company_pricing_plan(
         modalidad=payload.modalidad,
         valor=payload.valor,
         precio_centavos=payload.precio_centavos,
+        descripcion=payload.descripcion,
     )
     db.add(plan)
     await db.flush()
@@ -608,6 +629,8 @@ async def update_company_pricing_plan(
         plan.valor = payload.valor
     if payload.precio_centavos is not None:
         plan.precio_centavos = payload.precio_centavos
+    if "descripcion" in payload.model_fields_set:
+        plan.descripcion = payload.descripcion
     await db.flush()
     await db.commit()
     return plan

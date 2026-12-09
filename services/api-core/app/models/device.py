@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Enum, ForeignKey, Integer, String
+from sqlalchemy import Enum, FetchedValue, ForeignKey, Integer, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,6 +14,9 @@ class Device(Base, UUIDPkMixin, TenantMixin, TimestampMixin):
 
     tipo: Mapped[DeviceType] = mapped_column(Enum(DeviceType, name="device_type"), nullable=False)
     ubicacion: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # LV-0001 / SC-0002 — lo asigna un trigger en la DB al insertar (ver
+    # migración 0015); se escribe a mano en la app si la cámara no lee el QR.
+    codigo: Mapped[str] = mapped_column(String(12), nullable=False, server_default=FetchedValue())
     cert_fingerprint: Mapped[str | None] = mapped_column(String(255), nullable=True, unique=True)
     estado: Mapped[DeviceStatus] = mapped_column(
         Enum(DeviceStatus, name="device_status"), nullable=False, default=DeviceStatus.idle
@@ -42,3 +45,5 @@ class PricingPlan(Base, UUIDPkMixin, TenantMixin, TimestampMixin):
     )
     valor: Mapped[int] = mapped_column(Integer, nullable=False)
     precio_centavos: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Texto corto que ve el arrendatario bajo el nombre del ciclo ("Fría", "40°").
+    descripcion: Mapped[str | None] = mapped_column(String(60), nullable=True)

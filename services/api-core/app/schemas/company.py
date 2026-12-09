@@ -31,6 +31,7 @@ class CompanyOut(BaseModel):
     nombre: str
     nit: str
     ambiente: CompanyAmbiente
+    registro_abierto: bool
     created_at: datetime
     efipay_configured: bool
 
@@ -46,6 +47,10 @@ class CompanyCreated(CompanyOut):
 
 class CompanyAmbienteUpdate(BaseModel):
     ambiente: CompanyAmbiente
+
+
+class CompanyRegistroUpdate(BaseModel):
+    registro_abierto: bool
 
 
 class CompanyEfipayUpdate(BaseModel):
