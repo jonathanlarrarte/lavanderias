@@ -3,10 +3,14 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.config import settings
 
-engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+# NullPool: cada tarea de Celery corre en su propio asyncio.run() (loop nuevo);
+# un pool reutilizaría conexiones de asyncpg atadas a un loop ya cerrado
+# ("attached to a different loop" desde la segunda corrida del beat).
+engine = create_async_engine(settings.database_url, poolclass=NullPool)
 
 
 @asynccontextmanager
