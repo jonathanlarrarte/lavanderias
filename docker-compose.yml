@@ -201,6 +201,18 @@ services:
     depends_on:
       - api-core
 
+  # PWA de arrendatarios (spinpay.unyrealsoftapp.com): wallet, máquinas, QR.
+  app-web:
+    restart: unless-stopped
+    build:
+      context: ./app-web
+      args:
+        NEXT_PUBLIC_API_URL: ${APP_NEXT_PUBLIC_API_URL:-}
+    ports:
+      - "127.0.0.1:3002:3000"   # ver nota de seguridad en el puerto de api-core arriba
+    depends_on:
+      - api-core
+
   # Firmware simulado — no arranca con `docker compose up`. Sin
   # SIM_EMPRESA_ID/SIM_DEVICE_ID se enrola solo (código de emparejamiento por
   # consola, ver README §6); con esas dos vars usa el atajo manual.

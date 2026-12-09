@@ -615,7 +615,10 @@ async def create_company_pricing_plan(
     dependencies=[Depends(require_super_admin)],
 )
 async def update_company_pricing_plan(
-    empresa_id: str, plan_id: str, payload: PricingPlanUpdate, db: AsyncSession = Depends(get_admin_db)
+    empresa_id: str,
+    plan_id: str,
+    payload: PricingPlanUpdate,
+    db: AsyncSession = Depends(get_admin_db),
 ) -> PricingPlan:
     plan = await db.get(PricingPlan, plan_id)
     if plan is None or str(plan.empresa_id) != empresa_id:

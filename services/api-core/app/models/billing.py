@@ -57,7 +57,8 @@ class DeviceLicense(Base, UUIDPkMixin):
         UUID(as_uuid=True), ForeignKey("devices.id", ondelete="CASCADE"), nullable=False
     )
     company_subscription_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("company_subscriptions.id", ondelete="CASCADE"),
+        UUID(as_uuid=True),
+        ForeignKey("company_subscriptions.id", ondelete="CASCADE"),
         nullable=False,
     )
     estado: Mapped[LicenseStatus] = mapped_column(

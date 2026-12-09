@@ -54,8 +54,8 @@ async def efipay_webhook(request: Request, db: AsyncSession = Depends(get_admin_
 
     session = await load_session_by_reference(reference, db) if reference else None
     company = await db.get(Company, session.empresa_id) if session else None
-    firma_valida = (
-        company is not None and efipay.verify_webhook_signature(raw_body, signature, company)
+    firma_valida = company is not None and efipay.verify_webhook_signature(
+        raw_body, signature, company
     )
 
     db.add(
@@ -157,8 +157,8 @@ async def _webhook_recarga(
     result = await db.execute(select(WalletRecarga).where(WalletRecarga.referencia == reference))
     recarga = result.scalar_one_or_none()
     company = await db.get(Company, recarga.empresa_id) if recarga else None
-    firma_valida = (
-        company is not None and efipay.verify_webhook_signature(raw_body, signature, company)
+    firma_valida = company is not None and efipay.verify_webhook_signature(
+        raw_body, signature, company
     )
     db.add(
         WebhookLog(

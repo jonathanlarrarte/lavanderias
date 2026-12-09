@@ -148,7 +148,14 @@ class MaquinaAppOut(BaseModel):
     nombre: str
     conectada: bool
     disponible: bool
+    # Para animar la máquina en la app: libre | en_uso | sin_conexion |
+    # fuera_de_servicio. estado_texto es la misma idea, para mostrar.
+    estado: str
     estado_texto: str
+    # Si está en uso por un ciclo pagado con wallet: cuándo termina y si es
+    # el ciclo de quien consulta.
+    fin_estimado_at: datetime | None = None
+    ciclo_propio: bool = False
     saldo_centavos: int
     planes: list[PlanAppOut]
 
@@ -161,6 +168,7 @@ class CicloOut(BaseModel):
     session_id: uuid.UUID
     device_id: uuid.UUID
     maquina_nombre: str
+    maquina_codigo: str | None = None
     tipo: DeviceType
     plan_nombre: str
     plan_descripcion: str | None
@@ -168,6 +176,9 @@ class CicloOut(BaseModel):
     precio_centavos: int
     inicio_at: datetime
     fin_estimado_at: datetime
+    # Ya pasó el tiempo del ciclo: la app muestra "Tu ropa está lista" hasta
+    # que el usuario confirma que la retiró (POST /app/ciclos/{id}/retirar).
+    terminado: bool = False
     saldo_centavos: int
 
 

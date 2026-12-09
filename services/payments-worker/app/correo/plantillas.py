@@ -146,6 +146,7 @@ async def registro_recibido(conn: AsyncConnection, fila: Fila) -> Correo | None:
             Paso("La administración aprueba tu cuenta", "actual"),
             Paso("Recargas tu wallet y lavas desde el celular", "pendiente"),
         ],
+        cta=("Ver mi registro", _app("/ingresar")),
         nota="¿No fuiste tú? Ignora este correo y no se activará ninguna cuenta.",
         empresa=u.empresa,
     )

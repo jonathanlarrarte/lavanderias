@@ -468,6 +468,12 @@ async def get_recarga(
                 await acreditar_recarga(db, recarga.id, metodo="Efí Pay")
                 await db.refresh(recarga)
                 await db.refresh(user)
+            elif estado in ESTADOS_EFIPAY_FALLIDOS:
+                # La app deja de esperar y ofrece reintentar. Si después
+                # llegara aprobada (webhook tardío), acreditar_recarga la
+                # acredita igual: acepta rechazada.
+                recarga.estado = WalletRecargaEstado.rechazada
+                await db.commit()
     return RecargaOut(
         id=recarga.id,
         estado=recarga.estado,
@@ -475,6 +481,11 @@ async def get_recarga(
         redirect_url=None,
         saldo_centavos=user.saldo_centavos,
     )
+
+
+# Estados finales negativos de Efí Pay (data.status). Solo los explícitos:
+# cualquier otro valor se trata como "sigue pendiente".
+ESTADOS_EFIPAY_FALLIDOS = {"Rechazada", "Fallida"}
 
 
 # ---------------------------------------------------------------- máquinas
@@ -514,7 +525,8 @@ def _conectada(device: Device) -> bool:
 
 async def _maquina_out(db: AsyncSession, device: Device, user: EndUser) -> MaquinaAppOut:
     conectada = _conectada(device)
-    ocupada = device.estado == DeviceStatus.active or await _ciclo_en_curso(db, device.id)
+    ciclo = await _ciclo_en_curso(db, device.id)
+    ocupada = device.estado == DeviceStatus.active or ciclo is not None
     licencia = await db.execute(
         select(DeviceLicense.estado).where(DeviceLicense.device_id == device.id)
     )
@@ -523,13 +535,19 @@ async def _maquina_out(db: AsyncSession, device: Device, user: EndUser) -> Maqui
         DeviceStatus.maintenance,
     )
     if not conectada:
-        estado_texto = "Sin conexión"
+        estado, estado_texto = "sin_conexion", "Sin conexión"
     elif suspendida:
-        estado_texto = "Fuera de servicio"
+        estado, estado_texto = "fuera_de_servicio", "Fuera de servicio"
     elif ocupada:
-        estado_texto = "En uso"
+        estado, estado_texto = "en_uso", "En uso"
     else:
-        estado_texto = "Libre"
+        estado, estado_texto = "libre", "Libre"
+    fin = None
+    if ciclo is not None:
+        minutos = await db.scalar(
+            select(PricingPlan.valor).where(PricingPlan.id == ciclo.pricing_plan_id)
+        )
+        fin = ciclo.creado_at + timedelta(minutes=minutos or 0)
 
     planes = await db.execute(
         select(PricingPlan)
@@ -546,7 +564,10 @@ async def _maquina_out(db: AsyncSession, device: Device, user: EndUser) -> Maqui
         nombre=device.ubicacion or device.codigo,
         conectada=conectada,
         disponible=conectada and not suspendida and not ocupada,
+        estado=estado,
         estado_texto=estado_texto,
+        fin_estimado_at=fin,
+        ciclo_propio=ciclo is not None and ciclo.end_user_id == user.id,
         saldo_centavos=user.saldo_centavos,
         planes=[
             PlanAppOut(
@@ -614,7 +635,10 @@ async def iniciar_ciclo(
     # Lock por máquina: dos personas tocando "Pagar" a la vez en la misma
     # máquina se serializan acá; la segunda ve el ciclo de la primera.
     result = await db.execute(
-        select(Device).where(Device.id == (await _buscar_maquina(db, ref)).id).with_for_update()
+        select(Device)
+        .where(Device.id == (await _buscar_maquina(db, ref)).id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     device = result.scalar_one()
     maquina = await _maquina_out(db, device, user)
@@ -676,6 +700,7 @@ async def iniciar_ciclo(
         session_id=session.id,
         device_id=device.id,
         maquina_nombre=nombre,
+        maquina_codigo=device.codigo,
         tipo=device.tipo,
         plan_nombre=plan.nombre,
         plan_descripcion=plan.descripcion,
@@ -709,11 +734,39 @@ async def iniciar_ciclo(
     return ciclo
 
 
+# Después de terminado, el ciclo se sigue mostrando como "listo" hasta que
+# el usuario confirma que retiró la ropa — o hasta este tope.
+VISIBLE_TRAS_FIN = timedelta(hours=6)
+
+
+def _ciclo_out(
+    session: PaymentSession, plan: PricingPlan, device: Device, user: EndUser
+) -> CicloOut:
+    fin = session.creado_at + timedelta(minutes=plan.valor)
+    return CicloOut(
+        session_id=session.id,
+        device_id=device.id,
+        maquina_nombre=device.ubicacion or device.codigo,
+        maquina_codigo=device.codigo,
+        tipo=device.tipo,
+        plan_nombre=plan.nombre,
+        plan_descripcion=plan.descripcion,
+        minutos=plan.valor,
+        precio_centavos=plan.precio_centavos,
+        inicio_at=session.creado_at,
+        fin_estimado_at=fin,
+        terminado=fin <= datetime.now(UTC),
+        saldo_centavos=user.saldo_centavos,
+    )
+
+
 @router.get("/ciclos/activo", response_model=CicloOut | None)
 async def ciclo_activo(
     user: EndUser = Depends(get_current_end_user),
     db: AsyncSession = Depends(get_db_for_arrendatario),
 ) -> CicloOut | None:
+    """El ciclo en curso del usuario, o el último ya terminado cuya ropa
+    todavía no confirmó haber retirado."""
     result = await db.execute(
         select(PaymentSession, PricingPlan, Device)
         .join(PricingPlan, PricingPlan.id == PaymentSession.pricing_plan_id)
@@ -729,19 +782,34 @@ async def ciclo_activo(
     if row is None:
         return None
     session, plan, device = row
-    fin = session.creado_at + timedelta(minutes=plan.valor)
-    if fin <= datetime.now(UTC):
+    if session.creado_at + timedelta(minutes=plan.valor) + VISIBLE_TRAS_FIN <= datetime.now(UTC):
         return None
-    return CicloOut(
-        session_id=session.id,
-        device_id=device.id,
-        maquina_nombre=device.ubicacion or device.codigo,
-        tipo=device.tipo,
-        plan_nombre=plan.nombre,
-        plan_descripcion=plan.descripcion,
-        minutos=plan.valor,
-        precio_centavos=plan.precio_centavos,
-        inicio_at=session.creado_at,
-        fin_estimado_at=fin,
-        saldo_centavos=user.saldo_centavos,
+    return _ciclo_out(session, plan, device, user)
+
+
+@router.post("/ciclos/{session_id}/retirar", status_code=status.HTTP_204_NO_CONTENT)
+async def retirar_ropa(
+    session_id: uuid.UUID,
+    user: EndUser = Depends(get_current_end_user),
+    db: AsyncSession = Depends(get_db_for_arrendatario),
+) -> None:
+    """ "Ya abrí la puerta": cierra el ciclo (estado completado)."""
+    result = await db.execute(
+        select(PaymentSession, PricingPlan)
+        .join(PricingPlan, PricingPlan.id == PaymentSession.pricing_plan_id)
+        .where(PaymentSession.id == session_id, PaymentSession.end_user_id == user.id)
+        .with_for_update(of=PaymentSession)
     )
+    row = result.first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ciclo no encontrado")
+    session, plan = row
+    if session.estado not in (SessionStatus.pagado, SessionStatus.activo):
+        return
+    if session.creado_at + timedelta(minutes=plan.valor) > datetime.now(UTC):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"codigo": "ciclo_en_curso", "mensaje": "El ciclo todavía no termina."},
+        )
+    session.estado = SessionStatus.completado
+    await db.commit()

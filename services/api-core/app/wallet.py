@@ -46,6 +46,10 @@ async def lock_end_user(db: AsyncSession, end_user_id: uuid.UUID) -> EndUser:
         select(EndUser)
         .where(EndUser.id == end_user_id, EndUser.eliminado_at.is_(None))
         .with_for_update()
+        # El EndUser suele estar ya en la sesión (lo cargó la autenticación)
+        # con el saldo de antes del lock: sin esto SQLAlchemy devuelve ese
+        # objeto viejo y dos débitos simultáneos pisan el mismo saldo.
+        .execution_options(populate_existing=True)
     )
     user = result.scalar_one_or_none()
     if user is None:
@@ -100,12 +104,18 @@ async def acreditar_recarga(
     no estaba pendiente (la confirmó antes el webhook, el polling o
     payments-worker), no hace nada y devuelve False."""
     result = await db.execute(
-        select(WalletRecarga).where(WalletRecarga.id == recarga_id).with_for_update()
+        select(WalletRecarga)
+        .where(WalletRecarga.id == recarga_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     recarga = result.scalar_one_or_none()
     if recarga is None or recarga.estado not in (
         WalletRecargaEstado.pendiente,
         WalletRecargaEstado.expirada,
+        # Efí Pay la reportó rechazada pero luego llegó aprobada (webhook
+        # tardío): la plata entró, se acredita.
+        WalletRecargaEstado.rechazada,
     ):
         return False
     recarga.estado = WalletRecargaEstado.aprobada

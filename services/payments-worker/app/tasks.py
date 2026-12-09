@@ -181,7 +181,7 @@ async def _acreditar_recarga(conn: AsyncConnection, recarga_id: uuid.UUID) -> bo
                 UPDATE wallet_recargas
                 SET estado = 'aprobada', confirmada_at = now(),
                     metodo = COALESCE(metodo, 'Efí Pay')
-                WHERE id = :id AND estado IN ('pendiente', 'expirada')
+                WHERE id = :id AND estado IN ('pendiente', 'expirada', 'rechazada')
                 RETURNING monto_centavos, metodo
                 """
             ),

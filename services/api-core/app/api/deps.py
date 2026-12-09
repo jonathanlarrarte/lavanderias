@@ -157,9 +157,7 @@ async def get_current_end_user(
     JWT expire."""
     user = await db.get(EndUser, ids[0])
     if user is None or user.eliminado_at is not None or user.estado != EndUserEstado.aprobado:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Sesión no válida"
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sesión no válida")
     return user
 
 
