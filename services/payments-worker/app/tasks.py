@@ -219,6 +219,21 @@ async def _acreditar_recarga(conn: AsyncConnection, recarga_id: uuid.UUID) -> bo
             "recarga_id": recarga_id,
         },
     )
+    # Comprobante (app/correo/): mismo dedupe que api-core, así la recarga
+    # confirmada por webhook y por esta reconciliación no manda dos correos.
+    await conn.execute(
+        text(
+            """
+            INSERT INTO email_outbox
+                (id, empresa_id, plantilla, destinatario, end_user_id, ref_id, dedupe_key)
+            SELECT :id, empresa_id, 'recarga_acreditada', email, id, :recarga_id,
+                   'recarga:' || CAST(:recarga_id AS text)
+            FROM end_users WHERE id = :uid
+            ON CONFLICT (dedupe_key) DO NOTHING
+            """
+        ),
+        {"id": str(uuid.uuid4()), "recarga_id": recarga_id, "uid": fila.end_user_id},
+    )
     return True
 
 
@@ -291,3 +306,10 @@ async def _reconciliar_async() -> dict[str, int]:
 @celery_app.task(name="app.tasks.reconcile_pending_efipay_sessions")
 def reconcile_pending_efipay_sessions() -> dict[str, int]:
     return asyncio.run(_reconciliar_async())
+
+
+@celery_app.task(name="app.tasks.procesar_correos")
+def procesar_correos() -> dict[str, int]:
+    from app.correo.envio import procesar_outbox
+
+    return asyncio.run(procesar_outbox())

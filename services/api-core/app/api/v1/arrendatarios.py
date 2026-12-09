@@ -30,6 +30,7 @@ from app.models import (
     Company,
     Device,
     EndUser,
+    EndUserToken,
     PaymentSession,
     PricingPlan,
     WalletMovimiento,
@@ -46,6 +47,7 @@ from app.models.enums import (
     WalletRecargaEstado,
 )
 from app.mqtt_outbound import publish_outbound
+from app.notificaciones import avisar_registro, crear_enlace, encolar_email, hash_token
 from app.schemas.wallet import (
     AppLoginIn,
     AppMeOut,
@@ -53,15 +55,18 @@ from app.schemas.wallet import (
     AppTokenOut,
     CicloOut,
     EmpresaPublicaOut,
+    EnlaceOut,
     IniciarCicloIn,
     MaquinaAppOut,
     MovimientoOut,
+    OlvidoIn,
     PasswordChangeIn,
     PlanAppOut,
     RecargaIn,
     RecargaOut,
     RegistroIn,
     RegistroOut,
+    RestablecerIn,
     WalletOut,
 )
 from app.wallet import SaldoInsuficienteError, acreditar_recarga, aplicar_movimiento
@@ -115,17 +120,18 @@ async def registrarse(payload: RegistroIn, db: AsyncSession = Depends(get_admin_
             detail="Ya existe una cuenta con ese email en esta lavandería",
         )
 
-    db.add(
-        EndUser(
-            empresa_id=company.id,
-            nombre=payload.nombre.strip(),
-            email=email,
-            celular=payload.celular,
-            apartamento=payload.apartamento,
-            password_hash=hash_password(payload.password),
-            estado=EndUserEstado.pendiente,
-        )
+    user = EndUser(
+        empresa_id=company.id,
+        nombre=payload.nombre.strip(),
+        email=email,
+        celular=payload.celular,
+        apartamento=payload.apartamento,
+        password_hash=hash_password(payload.password),
+        estado=EndUserEstado.pendiente,
     )
+    db.add(user)
+    await db.flush()
+    await avisar_registro(db, user)
     await db.commit()
     return RegistroOut(
         estado=EndUserEstado.pendiente, mensaje=MENSAJES_ESTADO[EndUserEstado.pendiente]
@@ -176,6 +182,103 @@ async def login(payload: AppLoginIn, db: AsyncSession = Depends(get_admin_db)) -
         )
     company = await db.get(Company, user.empresa_id)
     assert company is not None
+    token = create_access_token(
+        user_id=user.id,
+        empresa_id=user.empresa_id,
+        rol="arrendatario",
+        expires_minutes=JWT_ARRENDATARIO_EXPIRES_MINUTES,
+    )
+    return AppTokenOut(access_token=token, empresa_nombre=company.nombre)
+
+
+# ------------------------------------------------------- olvidé mi clave
+
+# Un enlace nuevo por cuenta cada tanto, como mucho: el endpoint es público
+# y no debe servir para inundar el buzón de nadie.
+ESPERA_ENTRE_ENLACES = timedelta(minutes=2)
+
+
+@router.post("/password/olvido", status_code=status.HTTP_202_ACCEPTED)
+async def olvide_password(
+    payload: OlvidoIn, db: AsyncSession = Depends(get_admin_db)
+) -> dict[str, str]:
+    """Manda el enlace para restablecer. La respuesta es siempre la misma,
+    exista o no la cuenta, para no revelar qué emails están registrados."""
+    query = select(EndUser).where(
+        func.lower(EndUser.email) == payload.email.lower(),
+        EndUser.eliminado_at.is_(None),
+        EndUser.estado == EndUserEstado.aprobado,
+    )
+    if payload.empresa_id:
+        query = query.where(EndUser.empresa_id == payload.empresa_id)
+    ahora = datetime.now(UTC)
+    for user in (await db.execute(query)).scalars().all():
+        reciente = await db.scalar(
+            select(func.max(EndUserToken.created_at)).where(EndUserToken.end_user_id == user.id)
+        )
+        if reciente and ahora - reciente < ESPERA_ENTRE_ENLACES:
+            continue
+        await encolar_email(
+            db,
+            plantilla="restablecer",
+            destinatario=user.email,
+            empresa_id=user.empresa_id,
+            end_user_id=user.id,
+            datos={"enlace": await crear_enlace(db, user, "restablecer")},
+        )
+    await db.commit()
+    return {"mensaje": "Si el email tiene una cuenta activa, te llegará un enlace en unos minutos."}
+
+
+async def _token_valido(db: AsyncSession, token: str) -> tuple[EndUserToken, EndUser]:
+    fila = (
+        await db.execute(
+            select(EndUserToken, EndUser)
+            .join(EndUser, EndUser.id == EndUserToken.end_user_id)
+            .where(EndUserToken.token_hash == hash_token(token))
+            .with_for_update(of=EndUserToken)
+        )
+    ).first()
+    if (
+        fila is None
+        or fila[0].usado_at is not None
+        or fila[0].expires_at < datetime.now(UTC)
+        or fila[1].eliminado_at is not None
+        or fila[1].estado != EndUserEstado.aprobado
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail={
+                "codigo": "enlace_invalido",
+                "mensaje": "El enlace ya se usó o venció. Pide uno nuevo.",
+            },
+        )
+    return fila[0], fila[1]
+
+
+@router.get("/password/enlace", response_model=EnlaceOut)
+async def ver_enlace(
+    t: str = Query(min_length=20, max_length=100), db: AsyncSession = Depends(get_admin_db)
+) -> EnlaceOut:
+    tok, user = await _token_valido(db, t)
+    company = await db.get(Company, user.empresa_id)
+    assert company is not None
+    return EnlaceOut(
+        nombre=user.nombre, email=user.email, empresa_nombre=company.nombre, proposito=tok.proposito
+    )
+
+
+@router.post("/password/restablecer", response_model=AppTokenOut)
+async def restablecer_password(
+    payload: RestablecerIn, db: AsyncSession = Depends(get_admin_db)
+) -> AppTokenOut:
+    """Fija la contraseña nueva, quema el enlace y deja la sesión iniciada."""
+    tok, user = await _token_valido(db, payload.token)
+    tok.usado_at = datetime.now(UTC)
+    user.password_hash = hash_password(payload.password)
+    company = await db.get(Company, user.empresa_id)
+    assert company is not None
+    await db.commit()
     token = create_access_token(
         user_id=user.id,
         empresa_id=user.empresa_id,
@@ -544,7 +647,7 @@ async def iniciar_ciclo(
 
     nombre = device.ubicacion or device.codigo
     try:
-        await aplicar_movimiento(
+        mov = await aplicar_movimiento(
             db,
             end_user_id=user.id,
             monto_centavos=-plan.precio_centavos,
@@ -556,6 +659,16 @@ async def iniciar_ciclo(
         )
     except SaldoInsuficienteError as exc:
         raise exc.as_http() from exc
+    # Comprobante de uso: el worker lo descarta si el usuario no pidió
+    # recibos por email (preferencia del perfil).
+    await encolar_email(
+        db,
+        plantilla="uso_comprobante",
+        destinatario=user.email,
+        empresa_id=user.empresa_id,
+        end_user_id=user.id,
+        ref_id=mov.id,
+    )
 
     await db.refresh(user)
     saldo = user.saldo_centavos

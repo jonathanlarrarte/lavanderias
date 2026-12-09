@@ -134,6 +134,7 @@ services:
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro
+      - ./infra/email-assets:/usr/share/nginx/email:ro
     ports:
       - "80:80"
       - "443:443"

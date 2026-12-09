@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{ c.asunto }}</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Base: lo que algunos clientes no toman en línea. */
+  body { margin: 0; padding: 0; width: 100% !important; background: #F2F8FA; }
+  a { color: #0B6A88; }
+  img { border: 0; line-height: 100%; outline: none; text-decoration: none; }
+  @media (max-width: 600px) {
+    .sp-card { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; }
+    .sp-pad { padding-left: 22px !important; padding-right: 22px !important; }
+    .sp-h1 { font-size: 24px !important; }
+    .sp-monto { font-size: 40px !important; }
+  }
+</style>
+<style>
+  /* Movimiento extra para Apple Mail / iOS / clientes que soportan CSS
+     animado. Va en su propio bloque: si un cliente lo descarta, el correo
+     queda igual de bien con los GIFs. */
+  @keyframes sp-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes sp-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  @keyframes sp-brillo { 0%, 100% { box-shadow: 0 6px 18px rgba(11,106,136,.28); } 50% { box-shadow: 0 6px 28px rgba(59,208,227,.65); } }
+  @keyframes sp-punto { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  @keyframes sp-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .sp-entra { animation: sp-entra .7s cubic-bezier(.2,.8,.2,1) both; }
+  .sp-entra-2 { animation: sp-entra .7s .12s cubic-bezier(.2,.8,.2,1) both; }
+  .sp-entra-3 { animation: sp-entra .7s .24s cubic-bezier(.2,.8,.2,1) both; }
+  .sp-late { display: inline-block; animation: sp-late 1.6s ease-in-out infinite; }
+  .sp-boton { animation: sp-brillo 2s ease-in-out infinite; }
+  .sp-punto { animation: sp-punto 1.2s ease-in-out infinite; }
+  .sp-flota { display: inline-block; animation: sp-flota 2.4s ease-in-out infinite; }
+</style>
+<!--[if mso]><style>* { font-family: Arial, sans-serif !important; }</style><![endif]-->
+</head>
+{%- set F = "'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" -%}
+{%- set CHIPS = {
+  "verde": ("#DCF5EA", "#0B6240", "#22B07D"),
+  "ambar": ("#FFF1CC", "#6B4A00", "#F2B134"),
+  "coral": ("#FFE4DB", "#9A3412", "#FF7A59"),
+  "gris":  ("#E6ECEF", "#46565F", "#7D8B95"),
+  "azul":  ("#DDF1F6", "#0A5570", "#1FB6C9"),
+} -%}
+{%- set chip = CHIPS[c.chip.color] -%}
+<body style="margin:0;padding:0;background:#F2F8FA;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#F2F8FA;">{{ c.preheader }}{% for _ in range(40) %}&#847;&zwnj;&nbsp;{% endfor %}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F2F8FA;">
+<tr><td align="center" style="padding:28px 12px 36px;">
+
+  <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;">
+    <!-- Encabezado -->
+    <tr><td style="padding:0 6px 18px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td valign="middle" width="40" style="width:40px;">
+          <img class="sp-flota" src="{{ assets }}/logo.gif" width="36" height="36" alt="" style="display:block;width:36px;height:36px;border-radius:11px;">
+        </td>
+        <td valign="middle" style="padding-left:10px;font-family:{{ F }};font-size:20px;font-weight:800;color:#0E2A3B;letter-spacing:-.3px;">SpinPay</td>
+        <td valign="middle" align="right" style="font-family:{{ F }};font-size:13px;font-weight:600;color:#52666F;">{{ c.empresa }}</td>
+      </tr></table>
+    </td></tr>
+
+    <!-- Tarjeta -->
+    <tr><td class="sp-card" style="background:#FFFFFF;border:1px solid #D5E3E9;border-radius:28px;overflow:hidden;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <!-- Hero animado -->
+        <tr><td style="padding:12px 12px 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td align="center" style="background:{{ c.hero_fondo }};border-radius:20px;">
+              <img src="{{ assets }}/{{ c.hero }}.gif" width="520" alt="{{ c.hero_alt }}" style="display:block;width:100%;max-width:520px;height:auto;border-radius:20px;">
+            </td>
+          </tr></table>
+        </td></tr>
+
+        <tr><td class="sp-pad" style="padding:26px 36px 8px;font-family:{{ F }};">
+          <!-- Chip de estado -->
+          <div class="sp-entra">
+            <span class="sp-late" style="display:inline-block;background:{{ chip[0] }};color:{{ chip[1] }};border-radius:999px;padding:7px 14px 7px 12px;font-size:13px;font-weight:700;line-height:16px;">
+              <span class="sp-punto" style="display:inline-block;width:8px;height:8px;border-radius:8px;background:{{ chip[2] }};margin-right:7px;vertical-align:1px;"></span>{{ c.chip.texto }}
+            </span>
+          </div>
+
+          {% if c.monto %}
+          <div class="sp-entra-2 sp-monto" style="margin-top:18px;font-size:46px;line-height:50px;font-weight:800;letter-spacing:-1.2px;color:{{ c.monto_color }};">{{ c.monto }}</div>
+          {% endif %}
+
+          <h1 class="sp-entra-2 sp-h1" style="margin:{{ '10px' if c.monto else '18px' }} 0 0;font-size:27px;line-height:34px;font-weight:800;letter-spacing:-.6px;color:#0E2A3B;">{{ c.titulo }}</h1>
+
+          {% for p in c.parrafos %}
+          <p class="sp-entra-3" style="margin:14px 0 0;font-size:16px;line-height:26px;color:#52666F;">{{ p | safe }}</p>
+          {% endfor %}
+        </td></tr>
+
+        {% if c.pasos %}
+        <!-- Pasos -->
+        <tr><td class="sp-pad sp-entra-3" style="padding:14px 36px 0;font-family:{{ F }};">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F2F8FA;border-radius:18px;">
+            {% for paso in c.pasos %}
+            <tr>
+              <td width="44" valign="middle" style="width:44px;padding:{{ '14px' if loop.first else '6px' }} 0 {{ '14px' if loop.last else '6px' }} 16px;">
+                {% if paso.estado == 'hecho' %}
+                <div style="width:28px;height:28px;border-radius:28px;background:#22B07D;color:#FFFFFF;font-size:15px;font-weight:800;line-height:28px;text-align:center;">&#10003;</div>
+                {% elif paso.estado == 'guia' %}
+                <div style="width:28px;height:28px;border-radius:28px;background:#0B6A88;color:#FFFFFF;font-size:14px;font-weight:800;line-height:28px;text-align:center;">{{ loop.index }}</div>
+                {% elif paso.estado == 'actual' %}
+                <div class="sp-late" style="width:24px;height:24px;border-radius:28px;background:#FFFFFF;border:2px solid #F2B134;color:#6B4A00;font-size:13px;font-weight:800;line-height:24px;text-align:center;">{{ loop.index }}</div>
+                {% else %}
+                <div style="width:24px;height:24px;border-radius:28px;background:#FFFFFF;border:2px solid #D5E3E9;color:#9EACB5;font-size:13px;font-weight:800;line-height:24px;text-align:center;">{{ loop.index }}</div>
+                {% endif %}
+              </td>
+              <td valign="middle" style="padding:{{ '14px' if loop.first else '6px' }} 16px {{ '14px' if loop.last else '6px' }} 8px;font-size:15px;line-height:21px;font-weight:{{ '700' if paso.estado == 'actual' else '600' }};color:{{ '#9EACB5' if paso.estado == 'pendiente' else '#0E2A3B' }};">
+                {{ paso.texto }}{% if paso.estado == 'actual' %} <span class="sp-punto" style="color:#F2B134;">&#9679;</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </table>
+        </td></tr>
+        {% endif %}
+
+        {% if c.filas %}
+        <!-- Comprobante -->
+        <tr><td class="sp-pad sp-entra-3" style="padding:18px 36px 0;font-family:{{ F }};">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F2F8FA;border-radius:18px;">
+            {% for etiqueta, valor in c.filas %}
+            <tr>
+              <td valign="top" style="padding:{{ '16px' if loop.first else '11px' }} 8px {{ '16px' if loop.last else '11px' }} 18px;font-size:14px;line-height:20px;color:#52666F;{% if not loop.last %}border-bottom:1px dashed #C9D9DF;{% endif %}white-space:nowrap;">{{ etiqueta }}</td>
+              <td valign="top" align="right" style="padding:{{ '16px' if loop.first else '11px' }} 18px {{ '16px' if loop.last else '11px' }} 8px;font-size:14px;line-height:20px;font-weight:700;color:#0E2A3B;{% if not loop.last %}border-bottom:1px dashed #C9D9DF;{% endif %}word-break:break-word;">{{ valor }}</td>
+            </tr>
+            {% endfor %}
+          </table>
+        </td></tr>
+        {% endif %}
+
+        {% if c.cta %}
+        <!-- Botón -->
+        <tr><td class="sp-pad" align="left" style="padding:26px 36px 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td class="sp-boton" align="center" bgcolor="#0B6A88" style="border-radius:16px;background:#0B6A88;box-shadow:0 6px 18px rgba(11,106,136,.28);">
+              <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{ c.cta[1] }}" style="height:54px;v-text-anchor:middle;width:280px;" arcsize="30%" stroke="f" fillcolor="#0B6A88"><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">{{ c.cta[0] }}</center></v:roundrect><![endif]-->
+              <!--[if !mso]><!-->
+              <a href="{{ c.cta[1] }}" target="_blank" style="display:inline-block;padding:17px 30px;font-family:{{ F }};font-size:16px;line-height:20px;font-weight:800;color:#FFFFFF;text-decoration:none;border-radius:16px;">{{ c.cta[0] }}&nbsp;&nbsp;&rarr;</a>
+              <!--<![endif]-->
+            </td>
+          </tr></table>
+        </td></tr>
+        {% endif %}
+
+        {% if c.nota %}
+        <tr><td class="sp-pad" style="padding:18px 36px 0;font-family:{{ F }};font-size:13px;line-height:20px;color:#6C7B85;">{{ c.nota }}</td></tr>
+        {% endif %}
+        {% if c.cta %}
+        <tr><td class="sp-pad" style="padding:14px 36px 0;font-family:{{ F }};font-size:12px;line-height:18px;color:#9EACB5;word-break:break-all;">
+          ¿El botón no funciona? Copia este enlace: <a href="{{ c.cta[1] }}" style="color:#0B6A88;">{{ c.cta[1] }}</a>
+        </td></tr>
+        {% endif %}
+
+        <tr><td style="padding:30px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+      </table>
+    </td></tr>
+
+    <!-- Pie -->
+    <tr><td align="center" style="padding:24px 24px 0;font-family:{{ F }};font-size:12px;line-height:19px;color:#6C7B85;">
+      <div style="font-size:15px;letter-spacing:6px;color:#3BD0E3;">&#9679; &#9675; &#9679;</div>
+      <div style="margin-top:8px;">{{ c.pie }}</div>
+      <div style="margin-top:6px;"><b style="color:#0E2A3B;">SpinPay</b> · Lavandería sin monedas para {{ c.empresa }}</div>
+    </td></tr>
+  </table>
+
+</td></tr>
+</table>
+</body>
+</html>

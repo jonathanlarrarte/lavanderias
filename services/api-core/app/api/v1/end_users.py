@@ -25,6 +25,7 @@ from app.api.v1.arrendatarios import movimientos_out
 from app.core.security import hash_password
 from app.models import Company, Device, EndUser, WalletMovimiento
 from app.models.enums import EndUserEstado, WalletMovimientoTipo
+from app.notificaciones import avisar_estado, crear_enlace, encolar_email
 from app.schemas.company import CompanyRegistroUpdate
 from app.schemas.wallet import (
     AjusteSaldoIn,
@@ -114,6 +115,16 @@ async def crear_end_user(
     )
     db.add(user)
     await db.flush()
+    # Bienvenida con enlace para que elija su propia contraseña (la
+    # temporal que ve el admin sigue sirviendo hasta que la cambie).
+    await encolar_email(
+        db,
+        plantilla="bienvenida",
+        destinatario=user.email,
+        empresa_id=empresa_id,
+        end_user_id=user.id,
+        datos={"enlace": await crear_enlace(db, user, "bienvenida")},
+    )
     await db.refresh(user)
     return EndUserCreatedOut(
         **EndUserOut.model_validate(user).model_dump(), password_temporal=temporal
@@ -165,13 +176,28 @@ async def editar_end_user(
             continue
         setattr(user, campo, valor.strip() if isinstance(valor, str) else valor)
     if nuevo_estado and nuevo_estado != user.estado:
+        anterior = user.estado
         if nuevo_estado == EndUserEstado.aprobado and user.aprobado_at is None:
             user.aprobado_at = datetime.now(UTC)
             user.aprobado_por = admin_id
         user.estado = nuevo_estado
+        await _avisar_cambio_estado(db, user, anterior)
     await db.flush()
     await db.refresh(user)
     return user
+
+
+async def _avisar_cambio_estado(db: AsyncSession, user: EndUser, anterior: EndUserEstado) -> None:
+    """Correo solo en las decisiones sobre el registro: aprobar (también al
+    reactivar un rechazado) y rechazar un pendiente. Suspender/reactivar a
+    alguien ya aprobado no manda nada."""
+    if user.estado == EndUserEstado.aprobado and anterior in (
+        EndUserEstado.pendiente,
+        EndUserEstado.rechazado,
+    ):
+        await avisar_estado(db, user, "registro_aprobado")
+    elif user.estado == EndUserEstado.rechazado and anterior == EndUserEstado.pendiente:
+        await avisar_estado(db, user, "registro_rechazado")
 
 
 @router.post("/end-users/{end_user_id}/aprobar", response_model=EndUserOut)
@@ -181,9 +207,11 @@ async def aprobar_end_user(
     db: AsyncSession = Depends(get_db_for_empresa_user),
 ) -> EndUser:
     user = await _get_end_user(db, end_user_id)
+    anterior = user.estado
     user.estado = EndUserEstado.aprobado
     user.aprobado_at = datetime.now(UTC)
     user.aprobado_por = admin_id
+    await _avisar_cambio_estado(db, user, anterior)
     await db.flush()
     await db.refresh(user)
     return user
@@ -196,7 +224,9 @@ async def rechazar_end_user(
     db: AsyncSession = Depends(get_db_for_empresa_user),
 ) -> EndUser:
     user = await _get_end_user(db, end_user_id)
+    anterior = user.estado
     user.estado = EndUserEstado.rechazado
+    await _avisar_cambio_estado(db, user, anterior)
     await db.flush()
     await db.refresh(user)
     return user
@@ -253,7 +283,7 @@ async def ajustar_saldo(
 ) -> MovimientoOut:
     """Recarga manual (efectivo), compensación por un ciclo cortado, o
     corrección. Positivo suma, negativo resta; nunca deja saldo negativo."""
-    await _get_end_user(db, end_user_id)
+    user = await _get_end_user(db, end_user_id)
     if payload.monto_centavos == 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Monto en cero")
     try:
@@ -268,6 +298,14 @@ async def ajustar_saldo(
         )
     except SaldoInsuficienteError as exc:
         raise exc.as_http() from exc
+    await encolar_email(
+        db,
+        plantilla="saldo_ajustado",
+        destinatario=user.email,
+        empresa_id=user.empresa_id,
+        end_user_id=user.id,
+        ref_id=mov.id,
+    )
     await db.refresh(mov)
     return (await movimientos_out(db, [mov]))[0]
 

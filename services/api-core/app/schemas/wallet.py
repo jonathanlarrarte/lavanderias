@@ -74,6 +74,27 @@ class AppMeUpdate(BaseModel):
     recibos_email: bool | None = None
 
 
+class OlvidoIn(BaseModel):
+    email: EmailStr
+    # Opcional: si el email tiene cuenta en varias lavanderías y no se
+    # manda, se envía un enlace por cada cuenta.
+    empresa_id: uuid.UUID | None = None
+
+
+class RestablecerIn(BaseModel):
+    token: str = Field(min_length=20, max_length=100)
+    password: str = Field(min_length=8, max_length=72)
+
+
+class EnlaceOut(BaseModel):
+    """Para que la PWA salude por nombre antes de pedir la contraseña."""
+
+    nombre: str
+    email: str
+    empresa_nombre: str
+    proposito: str
+
+
 class PasswordChangeIn(BaseModel):
     actual: str
     nueva: str = Field(min_length=8, max_length=72)

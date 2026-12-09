@@ -27,7 +27,9 @@ async def check_transaction_status(
     headers = {"Authorization": _auth_header(efipay_client_id, efipay_client_secret_encrypted)}
     async with httpx.AsyncClient(base_url=settings.efipay_base_url, timeout=10) as client:
         try:
-            resp = await client.post(f"/api/v1/payment/transaction-status/{payment_id}", headers=headers)
+            resp = await client.post(
+                f"/api/v1/payment/transaction-status/{payment_id}", headers=headers
+            )
         except httpx.HTTPError:
             return None
         if resp.status_code != 200:

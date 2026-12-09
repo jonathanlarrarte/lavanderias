@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import EndUser, WalletMovimiento, WalletRecarga
 from app.models.enums import WalletMovimientoTipo, WalletRecargaEstado
+from app.notificaciones import encolar_email
 
 
 class SaldoInsuficienteError(Exception):
@@ -119,5 +120,16 @@ async def acreditar_recarga(
         concepto=f"Recarga · {recarga.metodo}" if recarga.metodo else "Recarga",
         detalle="Pasarela de pago",
         recarga_id=recarga.id,
+    )
+    user = await db.get(EndUser, recarga.end_user_id)
+    assert user is not None
+    await encolar_email(
+        db,
+        plantilla="recarga_acreditada",
+        destinatario=user.email,
+        empresa_id=recarga.empresa_id,
+        end_user_id=user.id,
+        ref_id=recarga.id,
+        dedupe_key=f"recarga:{recarga.id}",
     )
     return True
