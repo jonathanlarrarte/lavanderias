@@ -1423,7 +1423,7 @@ cd /opt/spinpay-agent
                 <li><Code>--canales 1|2</Code>: cuántas máquinas controla la Pi.</li>
                 <li>
                   <Code>--aligerar</Code>: desactiva lo que no se usa (bluetooth, impresoras,
-                  avahi, tareas apt diarias) y limita los logs a 30 MB, para dejar CPU y SD
+                  tareas apt diarias) y limita los logs a 30 MB, para dejar CPU y SD
                   tranquilas.
                 </li>
                 <li><Code>--portal</Code>: instala el portal de WiFi (ver paso 4).</li>
