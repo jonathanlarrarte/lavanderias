@@ -2,6 +2,7 @@
 usuarios finales desde el portal de la empresa (/me/end-users/...)."""
 
 import uuid
+from typing import Literal
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -64,6 +65,9 @@ class AppMeOut(BaseModel):
     saldo_centavos: int
     avisar_fin_ciclo: bool
     recibos_email: bool
+    # Cómo puede iniciar ciclos (lo decide el admin de la empresa).
+    inicio_qr: bool = True
+    inicio_app: bool = False
 
 
 class AppMeUpdate(BaseModel):
@@ -182,6 +186,9 @@ class MaquinaAppOut(BaseModel):
 
 class IniciarCicloIn(BaseModel):
     plan_id: uuid.UUID
+    # "qr": llegó escaneando el QR o escribiendo el código de la máquina;
+    # "app": tocó la máquina en la lista de la app, sin escanear.
+    origen: Literal["qr", "app"] = "qr"
 
 
 class CicloOut(BaseModel):

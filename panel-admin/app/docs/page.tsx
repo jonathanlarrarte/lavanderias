@@ -1656,6 +1656,15 @@ cd /opt/spinpay-agent
                 ciclo. La configuración de pulso (<Code>pulso_ms</Code>) ya no se muestra: el
                 firmware nuevo mantiene el relé durante todo el ciclo.
               </p>
+              <p className="my-3 max-w-[68ch] text-[15px] text-ink-dim">
+                <strong className="text-ink">Cómo se inicia un ciclo</strong> (Mi empresa →
+                &quot;Cómo se inicia un ciclo en la app&quot;): escaneando el QR o escribiendo el
+                código (activo por defecto) y/o tocando la máquina en la lista de la app. Siempre
+                queda al menos una activa (la DB lo exige: <Code>ck_companies_inicio_ciclo</Code>) y
+                el servidor rechaza con 403 <Code>origen_no_permitido</Code> el origen apagado, sin
+                cobrar. Antes de cobrar, la app siempre pide confirmar &quot;¿Ya metiste la
+                ropa?&quot;.
+              </p>
               <Callout kind="why">
                 <p>
                   <strong className="text-ink">¿Se vinculó con el tipo equivocado?</strong> No hace

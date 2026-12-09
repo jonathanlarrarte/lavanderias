@@ -57,12 +57,13 @@ function TarjetaCiclo({ c, ahora }: { c: Ciclo; ahora: number }) {
   );
 }
 
-function Tile({ m, ahora, i }: { m: M; ahora: number; i: number }) {
+function Tile({ m, ahora, i, desdeApp }: { m: M; ahora: number; i: number; desdeApp: boolean }) {
   const casi = m.fin_estimado_at ? new Date(m.fin_estimado_at).getTime() - ahora < 5 * 60_000 : false;
   const seca = m.tipo === "secadora";
   return (
     <Link
-      href={`/m/${encodeURIComponent(m.codigo)}`}
+      // Si el admin solo permite iniciar escaneando, la tarjeta lleva al escáner.
+      href={m.ciclo_propio ? "/ciclo" : desdeApp ? `/m/${encodeURIComponent(m.codigo)}?o=app` : "/escanear"}
       style={{
         display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: "16px 10px 14px", borderRadius: 24,
         background: m.estado === "sin_conexion" ? "#E8EEF1" : m.estado === "fuera_de_servicio" ? "#FDECEA" : seca ? "#FFF1EA" : "#EAF5F8",
@@ -128,9 +129,14 @@ export default function Inicio() {
         {!maquinas.isLoading && lista.length === 0 && (
           <div className="al info">Tu lavandería todavía no tiene máquinas registradas en SpinPay.</div>
         )}
+        {!maquinas.isLoading && lista.length > 0 && me && !me.inicio_app && (
+          <p className="sub small" style={{ margin: "0 0 10px" }}>
+            Para usar una máquina, escanea su QR o escribe el código que tiene pegado.
+          </p>
+        )}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           {lista.map((m, i) => (
-            <Tile key={m.device_id} m={m} ahora={ahora} i={i} />
+            <Tile key={m.device_id} m={m} ahora={ahora} i={i} desdeApp={!!me?.inicio_app} />
           ))}
         </div>
       </div>

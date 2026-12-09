@@ -422,6 +422,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ monto_centavos: montoCentavos, motivo }),
     }),
+  setMyInicioCiclo: (inicio_qr: boolean, inicio_app: boolean) =>
+    request<{ inicio_qr: boolean; inicio_app: boolean }>("/api/v1/me/inicio-ciclo", {
+      method: "PATCH",
+      body: JSON.stringify({ inicio_qr, inicio_app }),
+    }),
   setMyRegistroAbierto: (registroAbierto: boolean) =>
     request<{ registro_abierto: boolean }>("/api/v1/me/registro", {
       method: "PATCH",

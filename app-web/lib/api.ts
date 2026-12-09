@@ -117,7 +117,8 @@ export const api = {
 
   maquinas: () => request<Maquina[]>("/app/maquinas"),
   maquina: (ref: string) => request<Maquina>(`/app/maquinas/${encodeURIComponent(ref)}`),
-  iniciar: (ref: string, plan_id: string) => post<Ciclo>(`/app/maquinas/${encodeURIComponent(ref)}/iniciar`, { plan_id }),
+  iniciar: (ref: string, plan_id: string, origen: "qr" | "app") =>
+    post<Ciclo>(`/app/maquinas/${encodeURIComponent(ref)}/iniciar`, { plan_id, origen }),
   cicloActivo: () => request<Ciclo | null>("/app/ciclos/activo"),
   retirar: (sessionId: string) => post<void>(`/app/ciclos/${sessionId}/retirar`),
 };

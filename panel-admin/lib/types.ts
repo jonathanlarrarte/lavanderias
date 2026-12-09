@@ -30,6 +30,8 @@ export interface MeCompany {
   nit: string;
   ambiente: CompanyAmbiente;
   registro_abierto: boolean;
+  inicio_qr: boolean;
+  inicio_app: boolean;
   plan_nombre: string | null;
   max_devices: number;
   device_count: number;

@@ -6,9 +6,11 @@ import { AdmShell } from "@/components/AdmShell";
 import { AuthGuard } from "@/components/AuthGuard";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { SegundaMaquina } from "@/components/SegundaMaquina";
+import { InicioCiclo } from "@/components/InicioCiclo";
 import { LaundryMachineIcon } from "@/components/LaundryMachineIcon";
 import { LinkDeviceDrawer } from "@/components/LinkDeviceDrawer";
 import { api, ApiError } from "@/lib/api";
+import { getUserClaims } from "@/lib/auth";
 import {
   AMBIENTE_BADGE,
   AMBIENTE_LABELS,
@@ -606,6 +608,8 @@ function MiEmpresaContent() {
           </div>
         </section>
       )}
+
+      {company && <InicioCiclo company={company} esAdmin={getUserClaims()?.rol === "empresa_admin"} />}
 
       <section aria-label="Dispositivos" className="stack" style={{ gap: 18 }}>
         <div className="row" style={{ justifyContent: "space-between" }}>

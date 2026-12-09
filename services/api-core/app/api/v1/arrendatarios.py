@@ -305,6 +305,8 @@ async def _me_out(user: EndUser, db: AsyncSession) -> AppMeOut:
         saldo_centavos=user.saldo_centavos,
         avisar_fin_ciclo=user.avisar_fin_ciclo,
         recibos_email=user.recibos_email,
+        inicio_qr=company.inicio_qr,
+        inicio_app=company.inicio_app,
     )
 
 
@@ -674,6 +676,19 @@ async def iniciar_ciclo(
     """Débito atómico + sesión pagada en la misma transacción; el aviso al
     dispositivo por MQTT sale recién después del commit, así nunca arranca
     una máquina por un débito que terminó revirtiéndose."""
+    company = await db.get(Company, user.empresa_id)
+    assert company is not None
+    permitido = company.inicio_qr if payload.origen == "qr" else company.inicio_app
+    if not permitido:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "codigo": "origen_no_permitido",
+                "mensaje": "Escanea el QR de la máquina para iniciar el ciclo"
+                if payload.origen == "app"
+                else "En esta lavandería los ciclos se inician desde la lista de máquinas de la app",
+            },
+        )
     # Lock por máquina: dos personas tocando "Pagar" a la vez en la misma
     # máquina se serializan acá; la segunda ve el ciclo de la primera.
     result = await db.execute(

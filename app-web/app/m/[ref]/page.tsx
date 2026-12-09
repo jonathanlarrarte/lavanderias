@@ -13,7 +13,7 @@ import { hora, pesos } from "@/lib/format";
 import { useSesion } from "@/lib/sesion";
 import type { Ciclo, MaquinaGrupo, Plan } from "@/lib/types";
 
-type Fase = { t: "elegir" } | { t: "pagando" } | { t: "ok"; ciclo: Ciclo } | { t: "error"; titulo: string; texto: string; cta: string; ir: string | null; anim: "busy" | "free" | "offline" };
+type Fase = { t: "elegir" } | { t: "confirmar" } | { t: "pagando" } | { t: "ok"; ciclo: Ciclo } | { t: "error"; titulo: string; texto: string; cta: string; ir: string | null; anim: "busy" | "free" | "offline" };
 
 const PILL: Record<string, string> = { libre: "verde", en_uso: "agua", sin_conexion: "gris", fuera_de_servicio: "rojo" };
 
@@ -22,11 +22,15 @@ export default function ElegirCiclo({
   searchParams,
 }: {
   params: Promise<{ ref: string }>;
-  searchParams: Promise<{ e?: string }>;
+  searchParams: Promise<{ e?: string; o?: string }>;
 }) {
   const { ref } = use(params);
   // ?e=1: ya se eligió lavadora/secadora en el selector (un solo QR por Pi).
-  const [elegida, setElegida] = useState(use(searchParams).e === "1");
+  const sp = use(searchParams);
+  const [elegida, setElegida] = useState(sp.e === "1");
+  // ?o=app: llegó tocando la máquina en la lista; si no, escaneó el QR o
+  // escribió el código. El admin decide cuáles valen (el servidor también).
+  const origen: "qr" | "app" = sp.o === "app" ? "app" : "qr";
   const router = useRouter();
   const qc = useQueryClient();
   const { me } = useSesion();
@@ -65,8 +69,9 @@ export default function ElegirCiclo({
   function elegir(g: MaquinaGrupo) {
     if (g.ciclo_propio && !g.disponible) return router.push("/ciclo");
     if (m && g.device_id === m.device_id) return setElegida(true);
-    router.push(`/m/${encodeURIComponent(g.codigo)}?e=1`);
+    router.push(`/m/${encodeURIComponent(g.codigo)}?e=1${origen === "app" ? "&o=app" : ""}`);
   }
+  const permitido = !me || (origen === "qr" ? me.inicio_qr : me.inicio_app);
 
   if (m && grupo.length > 1 && !elegida) {
     return (
@@ -98,7 +103,7 @@ export default function ElegirCiclo({
     setFase({ t: "pagando" });
     const inicio = Date.now();
     try {
-      const ciclo = await api.iniciar(m.device_id, plan.id);
+      const ciclo = await api.iniciar(m.device_id, plan.id, origen);
       // Que la animación de "procesando" se alcance a ver.
       await new Promise((r) => setTimeout(r, Math.max(0, 1400 - (Date.now() - inicio))));
       qc.invalidateQueries({ queryKey: ["me"] });
@@ -108,7 +113,9 @@ export default function ElegirCiclo({
       setFase({ t: "ok", ciclo });
     } catch (err) {
       const e = err instanceof ApiError ? err : null;
-      if (e?.codigo === "saldo_insuficiente") {
+      if (e?.codigo === "origen_no_permitido") {
+        setFase({ t: "error", titulo: "Escanea la máquina", texto: e.message, cta: origen === "app" ? "Escanear QR" : "Ver máquinas", ir: origen === "app" ? "/escanear" : "/", anim: "free" });
+      } else if (e?.codigo === "saldo_insuficiente") {
         setFase({ t: "error", titulo: "Tu saldo cambió", texto: `Ya no te alcanza para ${plan.nombre}. Recarga o elige un ciclo más corto.`, cta: "Recargar saldo", ir: "/wallet/recargar", anim: "free" });
       } else if (e?.codigo === "no_disponible" || e?.status === 409) {
         setFase({ t: "error", titulo: "Alguien se adelantó", texto: e?.message && e.message !== "Error 409" ? e.message : "Otra persona inició esta máquina justo antes que tú. Elige otra máquina libre.", cta: "Ver máquinas libres", ir: "/", anim: "busy" });
@@ -123,7 +130,7 @@ export default function ElegirCiclo({
     <main className="app">
       <div className="top">
         <Link
-          href={grupo.length > 1 ? `/m/${encodeURIComponent(grupo[0].codigo)}` : "/"}
+          href={grupo.length > 1 ? `/m/${encodeURIComponent(grupo[0].codigo)}${origen === "app" ? "?o=app" : ""}` : "/"}
           onClick={(e) => {
             if (grupo.length > 1 && m && grupo[0].device_id === m.device_id) {
               e.preventDefault();
@@ -232,17 +239,48 @@ export default function ElegirCiclo({
           <span>Saldo después del pago</span>
           <span style={{ color: "#0E2A3B", fontWeight: 800 }}>{plan ? pesos(despues) : "—"}</span>
         </div>
-        {m && m.planes.length > 0 && !m.planes.some((p) => p.alcanza) ? (
+        {m && !permitido ? (
+          <>
+            <div className="al info">
+              {origen === "app"
+                ? "En esta lavandería los ciclos se inician escaneando el QR de la máquina (o escribiendo su código)."
+                : "En esta lavandería los ciclos se inician desde la lista de máquinas de la app."}
+            </div>
+            <Link href={origen === "app" ? "/escanear" : "/"} className="btn">
+              {origen === "app" ? "Escanear QR" : "Ver máquinas"}
+            </Link>
+          </>
+        ) : m && m.planes.length > 0 && !m.planes.some((p) => p.alcanza) ? (
           <Link href="/wallet/recargar" className="btn">
             Recargar para lavar
           </Link>
         ) : (
-          <button type="button" className="btn" disabled={!m?.disponible || !plan} onClick={pagar}>
+          <button type="button" className="btn" disabled={!m?.disponible || !plan} onClick={() => setFase({ t: "confirmar" })}>
             {plan ? `Pagar ${pesos(plan.precio_centavos)} e iniciar` : "Elige un ciclo"}
           </button>
         )}
       </div>
 
+      {fase.t === "confirmar" && m && plan && (
+        <div className="capa clara" role="dialog" aria-label="Confirmar pago">
+          <div>
+            <Maquina tipo={m.tipo} estado="door" ancho={110} />
+            <span className="disp" style={{ fontSize: 26, marginTop: 10 }}>
+              ¿Ya metiste la ropa?
+            </span>
+            <span className="sub" style={{ fontSize: 15, lineHeight: 1.5 }}>
+              Cierra bien la puerta de <b>{m.nombre}</b>. Al confirmar se descuentan <b>{pesos(plan.precio_centavos)}</b> de tu
+              wallet y la {seca ? "secadora" : "lavadora"} arranca de inmediato ({plan.nombre}, {plan.minutos} min).
+            </span>
+            <button type="button" className="btn" style={{ marginTop: 10 }} onClick={pagar}>
+              Sí, iniciar {seca ? "secado" : "lavado"}
+            </button>
+            <button type="button" className="link" onClick={() => setFase({ t: "elegir" })}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
       {fase.t === "pagando" && m && (
         <div className="capa clara">
           <div>

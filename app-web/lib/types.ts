@@ -16,6 +16,10 @@ export interface Me {
   saldo_centavos: number;
   avisar_fin_ciclo: boolean;
   recibos_email: boolean;
+  // Cómo se inicia un ciclo (lo configura el admin): escaneando el QR o
+  // escribiendo el código, y/o desde la lista de máquinas de la app.
+  inicio_qr: boolean;
+  inicio_app: boolean;
 }
 
 export interface Movimiento {

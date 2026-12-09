@@ -53,6 +53,13 @@ class CompanyRegistroUpdate(BaseModel):
     registro_abierto: bool
 
 
+class InicioCicloUpdate(BaseModel):
+    """Cómo pueden iniciar un ciclo los arrendatarios. Al menos una."""
+
+    inicio_qr: bool
+    inicio_app: bool
+
+
 class CompanyEfipayUpdate(BaseModel):
     """PATCH /companies/{id}/efipay — todos opcionales a propósito: dejar un
     campo afuera del body NO lo borra, solo actualiza los que vienen (así

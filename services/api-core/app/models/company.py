@@ -43,6 +43,11 @@ class Company(Base, UUIDPkMixin, TimestampMixin):
     efipay_office_id: Mapped[str | None] = mapped_column(String, nullable=True)
     # Si la empresa aparece en la lista para registrarse desde la PWA.
     registro_abierto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Cómo se inicia un ciclo en la app (migración 0018): escaneando el QR o
+    # escribiendo el código (inicio_qr) y/o desde la lista sin escanear
+    # (inicio_app). La DB exige al menos una.
+    inicio_qr: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    inicio_app: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     # timezone=True explícito — a diferencia de mp_connected_at arriba
     # (naive, nunca ejercitado en la práctica porque el Connect de MP sigue
     # bloqueado), este sí se escribe en cada alta/edición real, y

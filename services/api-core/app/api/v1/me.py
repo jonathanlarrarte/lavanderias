@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_db_for_empresa_user, require_empresa_user
+from app.api.deps import get_db_for_empresa_user, require_empresa_admin, require_empresa_user
 from app.billing_helpers import ensure_device_license
 from app.ca import sign_device_csr
 from app.maquinas import agregar_segunda, avisar_config
@@ -27,6 +27,7 @@ from app.models import (
 )
 from app.models.enums import EnrollmentStatus, SubscriptionStatus
 from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate, SegundaMaquinaIn
+from app.schemas.company import InicioCicloUpdate
 from app.schemas.enrollment import EnrollmentLink
 from app.schemas.me import MeCompanyOut
 from app.schemas.pricing_plan import PricingPlanCreate, PricingPlanOut, PricingPlanUpdate
@@ -89,6 +90,8 @@ async def get_my_company(
         nit=company.nit,
         ambiente=company.ambiente,
         registro_abierto=company.registro_abierto,
+        inicio_qr=company.inicio_qr,
+        inicio_app=company.inicio_app,
         plan_nombre=plan.nombre if plan else None,
         max_devices=plan.max_devices if plan else 0,
         device_count=device_count,
@@ -331,3 +334,24 @@ async def get_my_stats(
     db: AsyncSession = Depends(get_db_for_empresa_user),
 ) -> CompanyStatsOut:
     return await company_stats(empresa_id, db)
+
+
+@router.patch("/inicio-ciclo", response_model=InicioCicloUpdate)
+async def update_inicio_ciclo(
+    payload: InicioCicloUpdate,
+    _admin_id: uuid.UUID = Depends(require_empresa_admin),
+    empresa_id: uuid.UUID = Depends(require_empresa_user),
+    db: AsyncSession = Depends(get_db_for_empresa_user),
+) -> InicioCicloUpdate:
+    """El admin elige cómo se inicia un ciclo en la app: escaneando el QR
+    (o escribiendo el código), desde la lista de máquinas, o ambas."""
+    if not (payload.inicio_qr or payload.inicio_app):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Debe quedar al menos una forma de iniciar ciclos activa",
+        )
+    company = await db.get(Company, empresa_id)
+    assert company is not None
+    company.inicio_qr = payload.inicio_qr
+    company.inicio_app = payload.inicio_app
+    return payload
