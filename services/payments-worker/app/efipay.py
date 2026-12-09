@@ -12,7 +12,10 @@ from app.crypto import decrypt_secret
 
 
 def _auth_header(client_id: str, client_secret_encrypted: str) -> str:
-    secret = decrypt_secret(client_secret_encrypted)
+    secret = decrypt_secret(client_secret_encrypted).strip()
+    # Token completo "id|clave" tal como lo da Efí: va sin anteponer nada.
+    if "|" in secret:
+        return f"Bearer {secret}"
     return f"Bearer {client_id}|{secret}"
 
 
