@@ -58,54 +58,34 @@ function DeviceTileIcon({ tipo, online }: { tipo: DeviceTipo; online: boolean })
   );
 }
 
-function ConnectCommand({
-  empresaId,
-  deviceId,
-  hasKey,
-  online,
-}: {
-  empresaId: string;
-  deviceId: string;
-  hasKey: boolean;
-  online: boolean;
-}) {
-  const command = `SIM_EMPRESA_ID=${empresaId} SIM_DEVICE_ID=${deviceId} \\\n  docker compose --profile simulador up -d device-agent`;
-
-  // Se deriva del heartbeat real (isDeviceOnline), no de `estado` — el
-  // barrido de offline (app/offline_sweep.py en mqtt-bridge) solo pasa a
-  // "offline" devices en idle/active, nunca maintenance/suspendido, así que
-  // `estado !== "offline"` quedaba en falso positivo para esos dos casos
-  // con heartbeat viejo (encontrado real: un device en "Mantenimiento" con
-  // heartbeat de 29 días mostraba "conectado").
+function ConnectCommand({ online, device }: { online: boolean; device: Device }) {
+  // Conexión derivada del heartbeat real (isDeviceOnline), no de `estado`.
   if (online) {
     return (
       <p className="muted small">
-        <span style={{ color: "var(--ok)" }}>●</span> Ya conectado y mandando heartbeat — no hace
-        falta el simulador.
+        <span style={{ color: "var(--ok)" }}>●</span> La Pi está en línea
+        {device.principal_id ? " (esta máquina va en el canal 2: relé IN2, botón 2)." : " (canal 1: relé IN1, botón 1)."}
       </p>
     );
   }
-
   return (
-    <div>
-      <div className="lbl" style={{ marginBottom: 8 }}>
-        Simulador (el dispositivo está offline)
-      </div>
-      {!hasKey && (
-        <p className="hint" style={{ marginBottom: 8 }}>
-          Generá una API key primero (paso 1) — sin key, el dispositivo no se puede autenticar.
-        </p>
-      )}
-      <div className="code">{command}</div>
-      <p className="hint" style={{ marginTop: 8 }}>
-        Si ya tenés la Pi armada, corré <code>bootstrap-pi.sh</code> ahí en vez de esto — el
-        código de emparejamiento que muestra su pantalla se vincula desde el paso 2, arriba.
-      </p>
-    </div>
+    <p className="hint">
+      Sin señal de la Pi. Revisa que esté prendida y con WiFi; si no encuentra su red, muestra el
+      hotspot SpinPay-Setup en pantalla. Logs en la Pi: <code>journalctl -u spinpay-agent -f</code>.
+    </p>
   );
 }
 
-function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; deviceId: string }) {
+function DevicePricingPlans({
+  empresaId,
+  device,
+  otra,
+}: {
+  empresaId: string;
+  device: Device;
+  otra?: Device;
+}) {
+  const deviceId = device.id;
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
@@ -186,12 +166,18 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
 
   return (
     <div>
-      <div className="lbl" style={{ marginBottom: 8 }}>
-        Planes de precio
+      <div className="lbl" style={{ marginBottom: 4 }}>
+        Ciclos de la {DEVICE_TIPO_LABELS[device.tipo].toLowerCase()}
       </div>
+      <p className="hint" style={{ marginBottom: 8 }}>
+        Solo se cobran en {device.ubicacion || device.codigo} ({device.codigo}).
+        {otra
+          ? ` La ${DEVICE_TIPO_LABELS[otra.tipo].toLowerCase()} (${otra.codigo}) tiene sus propios ciclos en su tarjeta.`
+          : ""}
+      </p>
       {devicePlans.length === 0 && (
         <p className="hint" style={{ marginBottom: 8 }}>
-          Sin ningún plan todavía — así, este dispositivo no puede cobrar nada.
+          Sin ciclos todavía: esta máquina no puede cobrar nada.
         </p>
       )}
       {devicePlans.length > 0 && (
@@ -331,12 +317,10 @@ function DeviceAccordion({
   empresaId,
   device,
   devices,
-  hasKey,
 }: {
   empresaId: string;
   device: Device;
   devices: Device[];
-  hasKey: boolean;
 }) {
   const queryClient = useQueryClient();
   const [showDelete, setShowDelete] = useState(false);
@@ -378,7 +362,7 @@ function DeviceAccordion({
         </svg>
       </summary>
       <div className="acc-b">
-        <ConnectCommand empresaId={empresaId} deviceId={device.id} hasKey={hasKey} online={online} />
+        <ConnectCommand online={online} device={device} />
         <SegundaMaquina
           device={device}
           devices={devices}
@@ -387,7 +371,11 @@ function DeviceAccordion({
             await queryClient.invalidateQueries({ queryKey: ["companies", empresaId, "devices"] });
           }}
         />
-        <DevicePricingPlans empresaId={empresaId} deviceId={device.id} />
+        <DevicePricingPlans
+          empresaId={empresaId}
+          device={device}
+          otra={devices.find((d) => d.id !== device.id && (d.principal_id === device.id || device.principal_id === d.id))}
+        />
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button
             type="button"
@@ -828,8 +816,6 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
     refetchInterval: 15_000,
   });
 
-  const hasActiveKey = (apiKeysQuery.data ?? []).some((k) => !k.revoked_at);
-
   // --- Ambiente (prueba/producción) ---
   const [ambienteError, setAmbienteError] = useState<string | null>(null);
   const updateAmbienteMutation = useMutation({
@@ -1107,7 +1093,7 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
             <h2 id="t-con" className="card-t">
               <span className="step">3</span>Conectar
             </h2>
-            <div className="card-s">Una tarjeta por dispositivo con su conexión, pulso y precios.</div>
+            <div className="card-s">Una tarjeta por máquina con su conexión y sus ciclos. El &quot;+&quot; agrega la segunda máquina a la misma Pi.</div>
           </div>
         </div>
         {devicesQuery.data && devicesQuery.data.length === 0 && (
@@ -1121,7 +1107,6 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
                 empresaId={empresaId}
                 device={device}
                 devices={devicesQuery.data ?? []}
-                hasKey={hasActiveKey}
               />
             ))}
           </div>

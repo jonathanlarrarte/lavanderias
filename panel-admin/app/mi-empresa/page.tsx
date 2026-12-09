@@ -32,7 +32,8 @@ function GenericDeviceIcon() {
   );
 }
 
-function DevicePricingPlans({ deviceId }: { deviceId: string }) {
+function DevicePricingPlans({ device, otra }: { device: Device; otra?: Device }) {
+  const deviceId = device.id;
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
@@ -108,12 +109,18 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
 
   return (
     <div>
-      <div className="lbl" style={{ marginBottom: 8 }}>
-        Planes de precio
+      <div className="lbl" style={{ marginBottom: 4 }}>
+        Ciclos de la {DEVICE_TIPO_LABELS[device.tipo].toLowerCase()}
       </div>
+      <p className="hint" style={{ marginBottom: 8 }}>
+        Solo se cobran en {device.ubicacion || device.codigo} ({device.codigo}).
+        {otra
+          ? ` La ${DEVICE_TIPO_LABELS[otra.tipo].toLowerCase()} (${otra.codigo}) tiene sus propios ciclos en su tarjeta.`
+          : ""}
+      </p>
       {devicePlans.length === 0 && (
         <p className="hint" style={{ marginBottom: 8 }}>
-          Sin ningún plan todavía — así, este dispositivo no puede cobrar nada.
+          Sin ciclos todavía: esta máquina no puede cobrar nada.
         </p>
       )}
       {devicePlans.length > 0 && (
@@ -337,7 +344,10 @@ function DeviceDetailModal({
         />
 
         <hr className="rule" />
-        <DevicePricingPlans deviceId={device.id} />
+        <DevicePricingPlans
+          device={device}
+          otra={devices.find((d) => d.id !== device.id && (d.principal_id === device.id || device.principal_id === d.id))}
+        />
 
         <hr className="rule" />
         <div>
