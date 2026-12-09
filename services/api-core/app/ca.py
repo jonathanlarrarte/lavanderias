@@ -18,7 +18,7 @@ from cryptography.x509.oid import NameOID
 
 from app.config import get_settings
 
-CA_COMMON_NAME = "Plataforma QR — CA de dispositivos"
+CA_COMMON_NAME = "SpinPay — CA de dispositivos"
 CA_VALIDITY_DAYS = 3650
 DEVICE_CERT_VALIDITY_DAYS = 365
 EMQX_SERVER_COMMON_NAME = "emqx"

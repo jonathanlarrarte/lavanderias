@@ -62,7 +62,7 @@ export function Sidebar() {
             boxShadow: "0 0 22px rgba(167,139,250,0.65), 0 4px 14px rgba(0,0,0,0.4)",
           }}
         />
-        <div className="font-display text-sm font-bold tracking-[0.01em]">QR Pagos</div>
+        <div className="font-display text-sm font-bold tracking-[0.01em]">SpinPay</div>
       </div>
 
       <div className="flex flex-col gap-1">

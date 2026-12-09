@@ -21,7 +21,7 @@ import {
 } from "@/lib/format";
 import type { Device, DeviceSessionStats, DeviceTipo, PricingModalidad } from "@/lib/types";
 
-/** Ícono genérico (rubros sin ilustración propia: arcades/masajes/otro) —
+/** Ícono genérico de respaldo —
  * mismo lenguaje que .tile-art, sin la metáfora de máquina de lavandería. */
 function GenericDeviceIcon() {
   return (
@@ -118,7 +118,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
               <div className="grow">
                 <div className="strong">{plan.nombre}</div>
                 <div className="small muted">
-                  {plan.modalidad === "tiempo" ? "Tiempo" : "Intentos"} · {plan.valor}
+                  {plan.valor} min
                 </div>
               </div>
               <span className="strong">{formatCentavos(plan.precio_centavos)}</span>
@@ -179,23 +179,9 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
             required
           />
         </div>
-        <div className="fld" style={{ flex: "1 1 130px" }}>
-          <label className="lbl" htmlFor={`pm-${deviceId}`}>
-            Modalidad
-          </label>
-          <select
-            id={`pm-${deviceId}`}
-            className="inp"
-            value={modalidad}
-            onChange={(e) => setModalidad(e.target.value as PricingModalidad)}
-          >
-            <option value="tiempo">Tiempo</option>
-            <option value="intentos">Intentos</option>
-          </select>
-        </div>
         <div className="fld" style={{ flex: "1 1 90px" }}>
           <label className="lbl" htmlFor={`pv-${deviceId}`}>
-            {modalidad === "tiempo" ? "Minutos" : "Intentos"}
+            Minutos del ciclo
           </label>
           <input
             id={`pv-${deviceId}`}
@@ -203,7 +189,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
             value={valor}
             onChange={(e) => setValor(e.target.value)}
             inputMode="numeric"
-            placeholder={modalidad === "tiempo" ? "30" : "1"}
+            placeholder="30"
             required
           />
         </div>
@@ -631,7 +617,6 @@ function MiEmpresaContent() {
         <LinkDeviceDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          rubro={company.rubro}
           limitMessage={`Usás ${company.device_count} de ${company.max_devices} dispositivos.${remaining > 0 ? ` Te quedan ${remaining}.` : ""}`}
           atLimit={atLimit}
           onLinkByCode={(codigo, tipo, ubicacion) => linkEnrollmentMutation.mutate({ codigo, tipo, ubicacion })}

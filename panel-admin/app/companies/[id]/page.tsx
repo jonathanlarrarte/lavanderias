@@ -20,7 +20,6 @@ import {
   isDeviceOnline,
   INVOICE_ESTADO_BADGE,
   INVOICE_ESTADO_LABELS,
-  RUBRO_LABELS,
   SESSION_ESTADO_LABELS,
   SUBSCRIPTION_ESTADO_BADGE,
   SUBSCRIPTION_ESTADO_LABELS,
@@ -223,7 +222,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
               <div className="grow">
                 <div className="strong">{plan.nombre}</div>
                 <div className="small muted">
-                  {plan.modalidad === "tiempo" ? "Tiempo" : "Intentos"} · {plan.valor}
+                  {plan.valor} min
                 </div>
               </div>
               <span className="strong">{formatCentavos(plan.precio_centavos)}</span>
@@ -284,23 +283,9 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
             required
           />
         </div>
-        <div className="fld" style={{ flex: "1 1 130px" }}>
-          <label className="lbl" htmlFor={`pm-${deviceId}`}>
-            Modalidad
-          </label>
-          <select
-            id={`pm-${deviceId}`}
-            className="inp"
-            value={modalidad}
-            onChange={(e) => setModalidad(e.target.value as PricingModalidad)}
-          >
-            <option value="tiempo">Tiempo</option>
-            <option value="intentos">Intentos</option>
-          </select>
-        </div>
         <div className="fld" style={{ flex: "1 1 90px" }}>
           <label className="lbl" htmlFor={`pv-${deviceId}`}>
-            {modalidad === "tiempo" ? "Minutos" : "Intentos"}
+            Minutos del ciclo
           </label>
           <input
             id={`pv-${deviceId}`}
@@ -308,7 +293,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
             value={valor}
             onChange={(e) => setValor(e.target.value)}
             inputMode="numeric"
-            placeholder={modalidad === "tiempo" ? "30" : "1"}
+            placeholder="30"
             required
           />
         </div>
@@ -978,7 +963,7 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
           <h1 className="ph-t">{company?.nombre ?? (companyQuery.isLoading ? "Cargando..." : "Empresa")}</h1>
           {company && (
             <p className="ph-s">
-              NIT {company.nit} · <span className="bd bd-a">{RUBRO_LABELS[company.rubro]}</span>
+              NIT {company.nit}
             </p>
           )}
         </div>
@@ -1104,7 +1089,6 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
         <LinkDeviceDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          rubro={company.rubro}
           onLinkByCode={(codigo, tipo, ubicacion) => linkEnrollmentMutation.mutate({ codigo, tipo, ubicacion })}
           onCreateManual={(tipo, ubicacion) => createDeviceMutation.mutate({ tipo, ubicacion })}
           linkPending={linkEnrollmentMutation.isPending}

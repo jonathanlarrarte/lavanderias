@@ -2,17 +2,11 @@ import type { UserRole } from "@/lib/auth";
 
 export type CompanyAmbiente = "prueba" | "produccion";
 
-// Una empresa administra UN solo rubro — fija para siempre qué DeviceTipo
-// puede dar de alta (ver RUBRO_DEVICE_TIPOS en lib/format.ts) y qué UI le
-// muestra /mi-empresa.
-export type CompanyRubro = "lavanderia" | "arcades" | "masajes" | "otro";
-
 export interface Company {
   id: string;
   nombre: string;
   nit: string;
   ambiente: CompanyAmbiente;
-  rubro: CompanyRubro;
   created_at: string;
   efipay_configured: boolean;
 }
@@ -34,7 +28,6 @@ export interface MeCompany {
   nombre: string;
   nit: string;
   ambiente: CompanyAmbiente;
-  rubro: CompanyRubro;
   plan_nombre: string | null;
   max_devices: number;
   device_count: number;
@@ -51,7 +44,8 @@ export interface ApiKeyCreated extends ApiKey {
   api_key: string;
 }
 
-export type DeviceTipo = "masajes" | "garra" | "lavadora" | "secadora" | "otro";
+// SpinPay es solo lavanderías: cada dispositivo (canal de relé) es una lavadora o una secadora.
+export type DeviceTipo = "lavadora" | "secadora";
 export type DeviceEstado = "idle" | "active" | "offline" | "maintenance" | "suspendido";
 
 export interface Device {
@@ -102,14 +96,15 @@ export interface PlatformInvoice {
   creado_at: string;
 }
 
-export type PricingModalidad = "tiempo" | "intentos";
+// Solo "tiempo": el relé queda activo los minutos del ciclo.
+export type PricingModalidad = "tiempo";
 
 export interface PricingPlan {
   id: string;
   device_id: string | null;
   nombre: string;
   modalidad: PricingModalidad;
-  valor: number; // minutos si modalidad=tiempo, intentos/pulsos si modalidad=intentos
+  valor: number; // minutos del ciclo
   precio_centavos: number;
   created_at: string;
 }

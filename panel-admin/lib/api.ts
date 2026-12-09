@@ -5,7 +5,6 @@ import type {
   Company,
   CompanyAmbiente,
   CompanyCreated,
-  CompanyRubro,
   CompanyStats,
   CompanySubscription,
   CompanyUser,
@@ -86,22 +85,15 @@ export const api = {
     nombre: string,
     nit: string,
     ambiente: CompanyAmbiente,
-    rubro: CompanyRubro,
     adminEmail: string,
     efipay?: EfipayCredentials
   ) =>
     request<CompanyCreated>("/api/v1/companies", {
       method: "POST",
-      body: JSON.stringify({ nombre, nit, ambiente, rubro, admin_email: adminEmail, ...efipay }),
+      body: JSON.stringify({ nombre, nit, ambiente, admin_email: adminEmail, ...efipay }),
     }),
 
   getCompany: (empresaId: string) => request<Company>(`/api/v1/companies/${empresaId}`),
-
-  updateCompanyRubro: (empresaId: string, rubro: CompanyRubro) =>
-    request<Company>(`/api/v1/companies/${empresaId}/rubro`, {
-      method: "PATCH",
-      body: JSON.stringify({ rubro }),
-    }),
 
   // Irreversible — confirmNombre tiene que matchear exacto company.nombre,
   // el backend lo vuelve a validar (ver DELETE /companies/{id}).

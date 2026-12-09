@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDPkMixin
-from app.models.enums import CompanyAmbiente, CompanyRubro, UserRole
+from app.models.enums import CompanyAmbiente, UserRole
 
 
 class Company(Base, UUIDPkMixin, TimestampMixin):
@@ -21,18 +21,6 @@ class Company(Base, UUIDPkMixin, TimestampMixin):
         Enum(CompanyAmbiente, name="company_ambiente"),
         nullable=False,
         default=CompanyAmbiente.prueba,
-    )
-
-    # Qué tipo de negocio administra esta empresa — fija de por vida el
-    # conjunto de DeviceType que puede dar de alta (ver RUBRO_DEVICE_TIPOS
-    # en app/models/enums.py) y qué UI le muestra el portal self-service.
-    # "otro" de default solo por compatibilidad con filas existentes de
-    # antes de que este campo existiera — toda empresa nueva lo elige
-    # explícito al alta (ver CompanyCreate, sin default ahí a propósito).
-    rubro: Mapped[CompanyRubro] = mapped_column(
-        Enum(CompanyRubro, name="company_rubro"),
-        nullable=False,
-        default=CompanyRubro.otro,
     )
 
     # Cuenta de Mercado Pago DE LA EMPRESA — cobros a sus clientes finales.

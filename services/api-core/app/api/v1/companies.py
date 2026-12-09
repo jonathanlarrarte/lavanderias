@@ -12,7 +12,6 @@ from app.ca import sign_device_csr
 from app.core.crypto import encrypt_secret
 from app.core.security import generate_api_key, hash_password
 from app.db import get_admin_db
-from app.device_rubro import ensure_tipo_matches_rubro
 from app.models import (
     ApiKey,
     Company,
@@ -47,7 +46,6 @@ from app.schemas.company import (
     CompanyCreated,
     CompanyEfipayUpdate,
     CompanyOut,
-    CompanyRubroUpdate,
     CompanyUserCreate,
     CompanyUserCreated,
     CompanyUserOut,
@@ -113,9 +111,7 @@ async def create_company(
     contraseña temporal se genera al azar y se devuelve UNA sola vez en la
     respuesta (mismo criterio que ApiKeyCreated: no se puede recuperar
     después, hay que pasársela a la empresa en el momento)."""
-    company = Company(
-        nombre=payload.nombre, nit=payload.nit, ambiente=payload.ambiente, rubro=payload.rubro
-    )
+    company = Company(nombre=payload.nombre, nit=payload.nit, ambiente=payload.ambiente)
     _apply_efipay_fields(
         company,
         efipay_client_id=payload.efipay_client_id,
@@ -157,7 +153,6 @@ async def create_company(
         nombre=company.nombre,
         nit=company.nit,
         ambiente=company.ambiente,
-        rubro=company.rubro,
         created_at=company.created_at,
         efipay_configured=company.efipay_configured,
         admin_email=admin_user.email,
@@ -243,27 +238,6 @@ async def update_company_ambiente(
     if company is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
     company.ambiente = payload.ambiente
-    await db.commit()
-    return company
-
-
-@router.patch(
-    "/{empresa_id}/rubro",
-    response_model=CompanyOut,
-    dependencies=[Depends(require_super_admin)],
-)
-async def update_company_rubro(
-    empresa_id: str, payload: CompanyRubroUpdate, db: AsyncSession = Depends(get_admin_db)
-) -> Company:
-    """Corrige el rubro de una empresa ya creada — pensado sobre todo para
-    las que quedaron en 'otro' al migrar (ver alembic 0013) o para
-    arreglar una que mezcló tipos de device antes de que esta regla
-    existiera. No valida los devices ya existentes contra el rubro nuevo —
-    eso queda a mano de quien lo cambia, ver RUBRO_DEVICE_TIPOS."""
-    company = await db.get(Company, empresa_id)
-    if company is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
-    company.rubro = payload.rubro
     await db.commit()
     return company
 
@@ -490,8 +464,6 @@ async def create_company_device(
     company = await db.get(Company, empresa_id)
     if company is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
-    ensure_tipo_matches_rubro(company.rubro, payload.tipo)
-
     device = Device(empresa_id=company.id, tipo=payload.tipo, ubicacion=payload.ubicacion)
     db.add(device)
     await db.flush()
@@ -523,9 +495,6 @@ async def update_company_device_pulse(
         )
 
     if payload.tipo is not None:
-        company = await db.get(Company, empresa_id)
-        assert company is not None  # device.empresa_id ya lo garantiza
-        ensure_tipo_matches_rubro(company.rubro, payload.tipo)
         device.tipo = payload.tipo
 
     device.pulso_ms = payload.pulso_ms
@@ -675,8 +644,6 @@ async def link_enrollment(
     company = await db.get(Company, empresa_id)
     if company is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
-    ensure_tipo_matches_rubro(company.rubro, payload.tipo)
-
     result = await db.execute(
         select(DeviceEnrollment).where(DeviceEnrollment.codigo == payload.codigo)
     )

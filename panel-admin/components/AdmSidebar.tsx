@@ -79,8 +79,8 @@ export function AdmSidebar({
   return (
     <aside className="side">
       <div className="brand">
-        <div className="logo" role="img" aria-label="Logo QR Pagos" />
-        QR Pagos
+        <div className="logo" role="img" aria-label="Logo SpinPay" />
+        SpinPay
       </div>
 
       <nav className="nav" aria-label="Principal">

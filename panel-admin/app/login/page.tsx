@@ -36,8 +36,8 @@ export default function LoginPage() {
       <section className="lg-art">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div className="brand" style={{ padding: 0 }}>
-            <div className="logo" role="img" aria-label="Logo QR Pagos" />
-            QR Pagos
+            <div className="logo" role="img" aria-label="Logo SpinPay" />
+            SpinPay
           </div>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </div>

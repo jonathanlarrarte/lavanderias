@@ -3,7 +3,7 @@
 // Ilustración de lavadora/secadora según la spec de diseño en
 // plataforma-qr/LEEME.md (sección 4 "Máquinas animadas") — usada en las
 // tarjetas de dispositivo de /mi-empresa, /lab y en el selector de tipo de
-// LinkDeviceDrawer cuando el rubro de la empresa es lavandería.
+// LinkDeviceDrawer.
 
 export type MachineKind = "lavadora" | "secadora";
 export type MachineState = "off" | "idle" | "running" | "suspended";

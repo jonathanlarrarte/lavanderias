@@ -9,8 +9,8 @@ from app.models.enums import PricingModalidad
 class PricingPlanCreate(BaseModel):
     device_id: uuid.UUID | None = None  # None = aplica a cualquier device de la empresa
     nombre: str
-    modalidad: PricingModalidad
-    valor: int  # minutos si modalidad=tiempo, intentos si modalidad=intentos
+    modalidad: PricingModalidad = PricingModalidad.tiempo
+    valor: int  # minutos del ciclo (el relé queda activo todo ese tiempo)
     precio_centavos: int
 
 

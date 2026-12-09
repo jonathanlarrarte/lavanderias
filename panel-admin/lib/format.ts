@@ -1,6 +1,5 @@
 import type {
   CompanyAmbiente,
-  CompanyRubro,
   DeviceEstado,
   DeviceTipo,
   InvoiceEstado,
@@ -36,10 +35,9 @@ export const DEVICE_ESTADO_BADGE: Record<DeviceEstado, string> = {
   suspendido: "bd-e",
 };
 
-// Vocabulario de pill específico del rubro lavandería (LEEME.md §2: Libre/
-// En uso/Sin conexión en vez de En espera/Activo/Offline) — separado de
-// DEVICE_ESTADO_BADGE porque la spec de diseño usa otro texto/color acá.
-// El resto de los rubros usa el genérico de arriba.
+// Vocabulario de pill de lavandería (LEEME.md §2: Libre/En uso/Sin conexión
+// en vez de En espera/Activo/Offline) — separado de DEVICE_ESTADO_BADGE
+// porque la spec de diseño usa otro texto/color acá.
 export function lavanderiaPillFor(
   estado: DeviceEstado,
   online: boolean
@@ -52,30 +50,11 @@ export function lavanderiaPillFor(
 }
 
 export const DEVICE_TIPO_LABELS: Record<DeviceTipo, string> = {
-  masajes: "Masajes",
-  garra: "Garra",
   lavadora: "Lavadora",
   secadora: "Secadora",
-  otro: "Otro",
 };
 
-// Mismo mapa que RUBRO_DEVICE_TIPOS en el backend (app/models/enums.py) —
-// una empresa administra un solo rubro, esto fija qué DeviceTipo puede
-// darse de alta en ella y qué tipo cae en la UI propia (DeviceVisualCard)
-// vs la genérica.
-export const RUBRO_LABELS: Record<CompanyRubro, string> = {
-  lavanderia: "Lavandería (lavadoras/secadoras)",
-  arcades: "Arcades (garra)",
-  masajes: "Masajes",
-  otro: "Otro",
-};
-
-export const RUBRO_DEVICE_TIPOS: Record<CompanyRubro, DeviceTipo[]> = {
-  lavanderia: ["lavadora", "secadora"],
-  arcades: ["garra"],
-  masajes: ["masajes"],
-  otro: ["otro"],
-};
+export const DEVICE_TIPOS: DeviceTipo[] = ["lavadora", "secadora"];
 
 export const SUBSCRIPTION_ESTADO_LABELS: Record<SubscriptionEstado, string> = {
   activa: "Activa",

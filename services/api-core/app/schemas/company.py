@@ -3,18 +3,13 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from app.models.enums import CompanyAmbiente, CompanyRubro, UserRole
+from app.models.enums import CompanyAmbiente, UserRole
 
 
 class CompanyCreate(BaseModel):
     nombre: str
     nit: str
     ambiente: CompanyAmbiente = CompanyAmbiente.prueba
-    # Sin default a propósito — a diferencia de ambiente, este campo define
-    # para siempre qué tipo de dispositivo puede dar de alta la empresa
-    # (ver RUBRO_DEVICE_TIPOS), así que quien la crea tiene que elegirlo
-    # explícito, no heredar un valor por omisión que después haya que corregir.
-    rubro: CompanyRubro
     # Con esto se crea también el primer usuario (empresa_admin) de la
     # empresa — ver POST /companies. La empresa nunca se autoregistra sola.
     admin_email: str
@@ -36,13 +31,8 @@ class CompanyOut(BaseModel):
     nombre: str
     nit: str
     ambiente: CompanyAmbiente
-    rubro: CompanyRubro
     created_at: datetime
     efipay_configured: bool
-
-
-class CompanyRubroUpdate(BaseModel):
-    rubro: CompanyRubro
 
 
 class CompanyCreated(CompanyOut):

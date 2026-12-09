@@ -12,7 +12,7 @@ logger = structlog.get_logger()
 
 settings = get_settings()
 
-app = FastAPI(title="Plataforma QR — api-core", version="0.1.0")
+app = FastAPI(title="SpinPay API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,

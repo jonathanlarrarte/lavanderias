@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db_for_empresa_user, require_empresa_user
 from app.billing_helpers import ensure_device_license
 from app.ca import sign_device_csr
-from app.device_rubro import ensure_tipo_matches_rubro
 from app.models import (
     Company,
     CompanySubscription,
@@ -25,7 +24,7 @@ from app.models import (
     PricingPlan,
     SubscriptionPlan,
 )
-from app.models.enums import CompanyRubro, EnrollmentStatus, SubscriptionStatus
+from app.models.enums import EnrollmentStatus, SubscriptionStatus
 from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate
 from app.schemas.enrollment import EnrollmentLink
 from app.schemas.me import MeCompanyOut
@@ -48,12 +47,6 @@ async def _active_plan(empresa_id: uuid.UUID, db: AsyncSession) -> SubscriptionP
         .limit(1)
     )
     return result.scalar_one_or_none()
-
-
-async def _company_rubro(empresa_id: uuid.UUID, db: AsyncSession) -> CompanyRubro:
-    company = await db.get(Company, empresa_id)
-    assert company is not None  # RLS ya garantiza que existe y es la propia
-    return company.rubro
 
 
 async def _check_device_limit(empresa_id: uuid.UUID, db: AsyncSession) -> None:
@@ -94,7 +87,6 @@ async def get_my_company(
         nombre=company.nombre,
         nit=company.nit,
         ambiente=company.ambiente,
-        rubro=company.rubro,
         plan_nombre=plan.nombre if plan else None,
         max_devices=plan.max_devices if plan else 0,
         device_count=device_count,
@@ -120,7 +112,6 @@ async def create_my_device(
     atajo "sin certificado" (no va a poder conectarse por mTLS real) — para
     hardware de verdad, ver POST /me/enrollments/link."""
     await _check_device_limit(empresa_id, db)
-    ensure_tipo_matches_rubro(await _company_rubro(empresa_id, db), payload.tipo)
 
     device = Device(empresa_id=empresa_id, tipo=payload.tipo, ubicacion=payload.ubicacion)
     db.add(device)
@@ -144,7 +135,6 @@ async def link_my_enrollment(
     acá es conocer el código que aparece en la pantalla física del
     dispositivo, igual que en la versión de super-admin."""
     await _check_device_limit(empresa_id, db)
-    ensure_tipo_matches_rubro(await _company_rubro(empresa_id, db), payload.tipo)
 
     result = await db.execute(
         select(DeviceEnrollment).where(DeviceEnrollment.codigo == payload.codigo)
@@ -192,8 +182,7 @@ async def update_my_device_pulse(
     física puede tolerar un timing distinto (ver README, sección
     actuadores). `null` en cualquiera de los dos campos vuelve al default
     local del device-agent (PULSE_SEG/PULSE_GAP_SEG en su .env). También
-    reclasifica el `tipo` si viene en el payload (ver DevicePulseUpdate.tipo),
-    validado contra el rubro de la propia empresa.
+    reclasifica el `tipo` si viene en el payload (ver DevicePulseUpdate.tipo).
     RLS ya garantiza que este device es de la empresa logueada — un 404
     acá significa que no existe o no es suyo, nunca se distingue cuál."""
     device = await db.get(Device, device_id)
@@ -203,7 +192,6 @@ async def update_my_device_pulse(
         )
 
     if payload.tipo is not None:
-        ensure_tipo_matches_rubro(await _company_rubro(empresa_id, db), payload.tipo)
         device.tipo = payload.tipo
 
     device.pulso_ms = payload.pulso_ms
