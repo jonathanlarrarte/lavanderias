@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import PricingModalidad
 
@@ -9,9 +9,10 @@ from app.models.enums import PricingModalidad
 class PricingPlanCreate(BaseModel):
     device_id: uuid.UUID | None = None  # None = aplica a cualquier device de la empresa
     nombre: str
-    modalidad: PricingModalidad
-    valor: int  # minutos si modalidad=tiempo, intentos si modalidad=intentos
+    modalidad: PricingModalidad = PricingModalidad.tiempo
+    valor: int  # minutos del ciclo (el relé queda activo todo ese tiempo)
     precio_centavos: int
+    descripcion: str | None = Field(default=None, max_length=60)  # "Fría", "40°"
 
 
 class PricingPlanUpdate(BaseModel):
@@ -25,6 +26,7 @@ class PricingPlanUpdate(BaseModel):
     modalidad: PricingModalidad | None = None
     valor: int | None = None
     precio_centavos: int | None = None
+    descripcion: str | None = Field(default=None, max_length=60)
 
 
 class PricingPlanOut(BaseModel):
@@ -36,4 +38,5 @@ class PricingPlanOut(BaseModel):
     modalidad: PricingModalidad
     valor: int
     precio_centavos: int
+    descripcion: str | None
     created_at: datetime

@@ -26,7 +26,7 @@ def _fernet() -> Fernet:
         raise RuntimeError(
             "APP_ENCRYPTION_KEY no está configurada — hace falta para cifrar/descifrar "
             "credenciales de empresa (ej. Efí Pay). Generar una con "
-            "`python -c \"from cryptography.fernet import Fernet; "
+            '`python -c "from cryptography.fernet import Fernet; '
             'print(Fernet.generate_key().decode())"`'
         )
     return Fernet(key.encode())

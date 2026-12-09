@@ -6,8 +6,8 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { AdmShell } from "@/components/AdmShell";
 import { AuthGuard } from "@/components/AuthGuard";
+import { SegundaMaquina } from "@/components/SegundaMaquina";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
-import { DevicePulseConfig } from "@/components/DevicePulseConfig";
 import { LinkDeviceDrawer } from "@/components/LinkDeviceDrawer";
 import { RevealSecret } from "@/components/RevealSecret";
 import { api, ApiError } from "@/lib/api";
@@ -20,7 +20,6 @@ import {
   isDeviceOnline,
   INVOICE_ESTADO_BADGE,
   INVOICE_ESTADO_LABELS,
-  RUBRO_LABELS,
   SESSION_ESTADO_LABELS,
   SUBSCRIPTION_ESTADO_BADGE,
   SUBSCRIPTION_ESTADO_LABELS,
@@ -106,32 +105,6 @@ function ConnectCommand({
   );
 }
 
-function DevicePulseConfigSection({ empresaId, device }: { empresaId: string; device: Device }) {
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-
-  const pulseMutation = useMutation({
-    mutationFn: (vars: { pulsoMs: number | null; pulsoGapMs: number | null }) =>
-      api.updateCompanyDevicePulse(empresaId, device.id, vars.pulsoMs, vars.pulsoGapMs),
-    onSuccess: () => {
-      setError(null);
-      queryClient.invalidateQueries({ queryKey: ["companies", empresaId, "devices"] });
-    },
-    onError: (err) => {
-      setError(err instanceof ApiError ? err.message : "Error guardando el pulso");
-    },
-  });
-
-  return (
-    <DevicePulseConfig
-      device={device}
-      saving={pulseMutation.isPending}
-      error={error}
-      onSave={(pulsoMs, pulsoGapMs) => pulseMutation.mutate({ pulsoMs, pulsoGapMs })}
-    />
-  );
-}
-
 function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; deviceId: string }) {
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -139,6 +112,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
   const [modalidad, setModalidad] = useState<PricingModalidad>("tiempo");
   const [valor, setValor] = useState("");
   const [precio, setPrecio] = useState("");
+  const [descripcion, setDescripcion] = useState("");
   const [planError, setPlanError] = useState<string | null>(null);
 
   const plansQuery = useQuery({
@@ -153,6 +127,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
     setModalidad("tiempo");
     setValor("");
     setPrecio("");
+    setDescripcion("");
     setPlanError(null);
   }
 
@@ -162,6 +137,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
     setModalidad(plan.modalidad);
     setValor(String(plan.valor));
     setPrecio(String(plan.precio_centavos / 100));
+    setDescripcion(plan.descripcion ?? "");
     setPlanError(null);
   }
 
@@ -173,6 +149,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
         modalidad,
         valor: Number(valor),
         precio_centavos: Math.round(Number(precio) * 100),
+        descripcion: descripcion.trim() || null,
       }),
     onSuccess: () => {
       resetForm();
@@ -190,6 +167,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
         modalidad,
         valor: Number(valor),
         precio_centavos: Math.round(Number(precio) * 100),
+        descripcion: descripcion.trim() || null,
       }),
     onSuccess: () => {
       resetForm();
@@ -223,7 +201,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
               <div className="grow">
                 <div className="strong">{plan.nombre}</div>
                 <div className="small muted">
-                  {plan.modalidad === "tiempo" ? "Tiempo" : "Intentos"} · {plan.valor}
+                  {plan.valor} min{plan.descripcion ? ` · ${plan.descripcion}` : ""}
                 </div>
               </div>
               <span className="strong">{formatCentavos(plan.precio_centavos)}</span>
@@ -284,23 +262,22 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
             required
           />
         </div>
-        <div className="fld" style={{ flex: "1 1 130px" }}>
-          <label className="lbl" htmlFor={`pm-${deviceId}`}>
-            Modalidad
+        <div className="fld" style={{ flex: "2 1 160px" }}>
+          <label className="lbl" htmlFor={`pd-${deviceId}`}>
+            Descripción (opcional)
           </label>
-          <select
-            id={`pm-${deviceId}`}
+          <input
+            id={`pd-${deviceId}`}
             className="inp"
-            value={modalidad}
-            onChange={(e) => setModalidad(e.target.value as PricingModalidad)}
-          >
-            <option value="tiempo">Tiempo</option>
-            <option value="intentos">Intentos</option>
-          </select>
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="ej. Agua caliente"
+            maxLength={60}
+          />
         </div>
         <div className="fld" style={{ flex: "1 1 90px" }}>
           <label className="lbl" htmlFor={`pv-${deviceId}`}>
-            {modalidad === "tiempo" ? "Minutos" : "Intentos"}
+            Minutos del ciclo
           </label>
           <input
             id={`pv-${deviceId}`}
@@ -308,7 +285,7 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
             value={valor}
             onChange={(e) => setValor(e.target.value)}
             inputMode="numeric"
-            placeholder={modalidad === "tiempo" ? "30" : "1"}
+            placeholder="30"
             required
           />
         </div>
@@ -353,10 +330,12 @@ function DevicePricingPlans({ empresaId, deviceId }: { empresaId: string; device
 function DeviceAccordion({
   empresaId,
   device,
+  devices,
   hasKey,
 }: {
   empresaId: string;
   device: Device;
+  devices: Device[];
   hasKey: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -385,7 +364,8 @@ function DeviceAccordion({
             {device.ubicacion ?? "Sin ubicación"}
           </span>
           <span className="small muted">
-            {DEVICE_TIPO_LABELS[device.tipo]} · ID {device.id.slice(0, 8)}
+            {DEVICE_TIPO_LABELS[device.tipo]} · {device.codigo || `ID ${device.id.slice(0, 8)}`}
+            {device.principal_id ? " · botón 2" : ""}
           </span>
         </span>
         <span className={`conn ${online ? "ok" : ""}`}>
@@ -399,7 +379,14 @@ function DeviceAccordion({
       </summary>
       <div className="acc-b">
         <ConnectCommand empresaId={empresaId} deviceId={device.id} hasKey={hasKey} online={online} />
-        <DevicePulseConfigSection empresaId={empresaId} device={device} />
+        <SegundaMaquina
+          device={device}
+          devices={devices}
+          agregar={async (tipo, ubicacion) => {
+            await api.addCompanySecondMachine(empresaId, device.id, tipo, ubicacion);
+            await queryClient.invalidateQueries({ queryKey: ["companies", empresaId, "devices"] });
+          }}
+        />
         <DevicePricingPlans empresaId={empresaId} deviceId={device.id} />
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button
@@ -978,7 +965,7 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
           <h1 className="ph-t">{company?.nombre ?? (companyQuery.isLoading ? "Cargando..." : "Empresa")}</h1>
           {company && (
             <p className="ph-s">
-              NIT {company.nit} · <span className="bd bd-a">{RUBRO_LABELS[company.rubro]}</span>
+              NIT {company.nit}
             </p>
           )}
         </div>
@@ -1104,7 +1091,6 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
         <LinkDeviceDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          rubro={company.rubro}
           onLinkByCode={(codigo, tipo, ubicacion) => linkEnrollmentMutation.mutate({ codigo, tipo, ubicacion })}
           onCreateManual={(tipo, ubicacion) => createDeviceMutation.mutate({ tipo, ubicacion })}
           linkPending={linkEnrollmentMutation.isPending}
@@ -1130,7 +1116,13 @@ function CompanyDetailContent({ empresaId }: { empresaId: string }) {
         {devicesQuery.data && devicesQuery.data.length > 0 && (
           <div className="stack">
             {devicesQuery.data.map((device) => (
-              <DeviceAccordion key={device.id} empresaId={empresaId} device={device} hasKey={hasActiveKey} />
+              <DeviceAccordion
+                key={device.id}
+                empresaId={empresaId}
+                device={device}
+                devices={devicesQuery.data ?? []}
+                hasKey={hasActiveKey}
+              />
             ))}
           </div>
         )}

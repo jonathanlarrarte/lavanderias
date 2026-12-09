@@ -17,6 +17,7 @@ dependencies = [
     "cryptography>=50",
     "bcrypt>=4.1",
     "redis>=5.0",
+    "openpyxl>=3.1",
 ]
 
 [dependency-groups]
@@ -28,6 +29,7 @@ dev = [
     "ruff>=0.7",
     "mypy>=1.13",
     "types-python-jose>=3.3",
+    "types-openpyxl>=3.1.5.20261204",
 ]
 
 [tool.ruff]

@@ -7,7 +7,7 @@ function Wordmark() {
       >
         <span className="h-2.5 w-2.5 rounded-sm bg-accent" />
       </span>
-      <span className="font-display text-[15px] font-semibold tracking-tight">QR Pagos</span>
+      <span className="font-display text-[15px] font-semibold tracking-tight">SpinPay</span>
     </div>
   );
 }

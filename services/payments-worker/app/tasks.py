@@ -153,9 +153,152 @@ async def _reconciliar_sesiones_pendientes(conn: AsyncConnection) -> dict[str, i
     return {"revisadas": revisadas, "confirmadas": confirmadas}
 
 
+async def _acreditar_recarga(conn: AsyncConnection, recarga_id: uuid.UUID) -> bool:
+    """Mismo efecto que app.wallet.acreditar_recarga en api-core, en SQL:
+    bloquea al usuario, marca la recarga aprobada solo si seguía
+    pendiente/expirada (idempotente frente al webhook y al polling de la
+    app) y deja el movimiento con el saldo resultante."""
+    fila = (
+        await conn.execute(
+            text(
+                """
+                SELECT r.end_user_id, r.empresa_id
+                FROM wallet_recargas r
+                JOIN end_users u ON u.id = r.end_user_id
+                WHERE r.id = :id
+                FOR UPDATE OF u, r
+                """
+            ),
+            {"id": recarga_id},
+        )
+    ).first()
+    if fila is None:
+        return False
+    aprobada = (
+        await conn.execute(
+            text(
+                """
+                UPDATE wallet_recargas
+                SET estado = 'aprobada', confirmada_at = now(),
+                    metodo = COALESCE(metodo, 'Efí Pay')
+                WHERE id = :id AND estado IN ('pendiente', 'expirada', 'rechazada')
+                RETURNING monto_centavos, metodo
+                """
+            ),
+            {"id": recarga_id},
+        )
+    ).first()
+    if aprobada is None:
+        return False
+    saldo = (
+        await conn.execute(
+            text(
+                "UPDATE end_users SET saldo_centavos = saldo_centavos + :monto, "
+                "updated_at = now() WHERE id = :uid RETURNING saldo_centavos"
+            ),
+            {"monto": aprobada.monto_centavos, "uid": fila.end_user_id},
+        )
+    ).scalar_one()
+    await conn.execute(
+        text(
+            """
+            INSERT INTO wallet_movimientos
+                (id, empresa_id, end_user_id, tipo, monto_centavos,
+                 saldo_resultante_centavos, concepto, detalle, recarga_id, created_at)
+            VALUES (:id, :empresa_id, :uid, 'recarga', :monto, :saldo,
+                    :concepto, 'Pasarela de pago', :recarga_id, now())
+            """
+        ),
+        {
+            "id": str(uuid.uuid4()),
+            "empresa_id": fila.empresa_id,
+            "uid": fila.end_user_id,
+            "monto": aprobada.monto_centavos,
+            "saldo": saldo,
+            "concepto": f"Recarga · {aprobada.metodo}",
+            "recarga_id": recarga_id,
+        },
+    )
+    # Comprobante (app/correo/): mismo dedupe que api-core, así la recarga
+    # confirmada por webhook y por esta reconciliación no manda dos correos.
+    await conn.execute(
+        text(
+            """
+            INSERT INTO email_outbox
+                (id, empresa_id, plantilla, destinatario, end_user_id, ref_id, dedupe_key)
+            SELECT :id, empresa_id, 'recarga_acreditada', email, id, :recarga_id,
+                   'recarga:' || CAST(:recarga_id AS text)
+            FROM end_users WHERE id = :uid
+            ON CONFLICT (dedupe_key) DO NOTHING
+            """
+        ),
+        {"id": str(uuid.uuid4()), "recarga_id": recarga_id, "uid": fila.end_user_id},
+    )
+    return True
+
+
+async def _reconciliar_recargas_pendientes(conn: AsyncConnection) -> dict[str, int]:
+    """Recargas de wallet con pago iniciado en Efí Pay que todavía no se
+    confirmaron — mismo motivo que las sesiones: el webhook no es confiable
+    y el usuario puede cerrar la app apenas paga."""
+    pendientes = (
+        await conn.execute(
+            text(
+                """
+                SELECT r.id, r.efipay_payment_id,
+                       c.efipay_client_id, c.efipay_client_secret_encrypted
+                FROM wallet_recargas r
+                JOIN companies c ON c.id = r.empresa_id
+                WHERE r.estado IN ('pendiente', 'expirada')
+                  AND r.efipay_payment_id IS NOT NULL
+                  AND r.created_at > now() - make_interval(hours => :ventana)
+                """
+            ),
+            {"ventana": VENTANA_HORAS},
+        )
+    ).all()
+    revisadas = acreditadas = 0
+    for row in pendientes:
+        if not row.efipay_client_id or not row.efipay_client_secret_encrypted:
+            continue
+        revisadas += 1
+        try:
+            estado_efipay = await check_transaction_status(
+                row.efipay_payment_id,
+                efipay_client_id=row.efipay_client_id,
+                efipay_client_secret_encrypted=row.efipay_client_secret_encrypted,
+            )
+        except ValueError:
+            logger.warning("no_se_pudo_descifrar_credencial", recarga_id=str(row.id))
+            continue
+        if estado_efipay != "Aprobada":
+            continue
+        # Savepoint por recarga: un error en una no deshace las demás.
+        async with conn.begin_nested():
+            if await _acreditar_recarga(conn, row.id):
+                acreditadas += 1
+                logger.info("recarga_acreditada_por_reconciliacion", recarga_id=str(row.id))
+
+    expiradas = (
+        await conn.execute(
+            text(
+                "UPDATE wallet_recargas SET estado = 'expirada' "
+                "WHERE estado = 'pendiente' AND created_at < now() - make_interval(hours => :v)"
+            ),
+            {"v": VENTANA_HORAS},
+        )
+    ).rowcount
+    return {
+        "recargas_revisadas": revisadas,
+        "recargas_acreditadas": acreditadas,
+        "recargas_expiradas": expiradas or 0,
+    }
+
+
 async def _reconciliar_async() -> dict[str, int]:
     async with admin_connection() as conn:
         stats = await _reconciliar_sesiones_pendientes(conn)
+        stats |= await _reconciliar_recargas_pendientes(conn)
     logger.info("reconciliacion_completa", **stats, corrido_at=datetime.now(UTC).isoformat())
     return stats
 
@@ -163,3 +306,10 @@ async def _reconciliar_async() -> dict[str, int]:
 @celery_app.task(name="app.tasks.reconcile_pending_efipay_sessions")
 def reconcile_pending_efipay_sessions() -> dict[str, int]:
     return asyncio.run(_reconciliar_async())
+
+
+@celery_app.task(name="app.tasks.procesar_correos")
+def procesar_correos() -> dict[str, int]:
+    from app.correo.envio import procesar_outbox
+
+    return asyncio.run(procesar_outbox())

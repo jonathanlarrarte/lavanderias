@@ -2,10 +2,12 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     admin,
+    arrendatarios,
     auth,
     checkout,
     companies,
     devices,
+    end_users,
     enrollments,
     health,
     me,
@@ -28,3 +30,5 @@ api_router.include_router(subscription_plans.router)
 api_router.include_router(enrollments.router)
 api_router.include_router(checkout.router)
 api_router.include_router(webhooks.router)
+api_router.include_router(arrendatarios.router)
+api_router.include_router(end_users.router)

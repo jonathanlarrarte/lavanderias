@@ -38,7 +38,11 @@ def is_configured(company: Company) -> bool:
 
 def _auth_header(company: Company) -> str:
     assert company.efipay_client_secret_encrypted is not None
-    secret = decrypt_secret(company.efipay_client_secret_encrypted)
+    secret = decrypt_secret(company.efipay_client_secret_encrypted).strip()
+    # El panel de Efí entrega el token completo como "id|clave": si así se
+    # pegó, va tal cual (anteponerle el client_id da 401 Unauthenticated).
+    if "|" in secret:
+        return f"Bearer {secret}"
     return f"Bearer {company.efipay_client_id}|{secret}"
 
 

@@ -8,33 +8,8 @@ import { AuthGuard } from "@/components/AuthGuard";
 import { ProximoCobroCell } from "@/components/ProximoCobroCell";
 import { SubscriptionBadge } from "@/components/SubscriptionBadge";
 import { api, ApiError } from "@/lib/api";
-import { AMBIENTE_BADGE, AMBIENTE_LABELS, RUBRO_LABELS } from "@/lib/format";
-import type { Company, CompanyAmbiente, CompanyRubro } from "@/lib/types";
-
-function RubroCell({ company }: { company: Company }) {
-  const queryClient = useQueryClient();
-  const updateRubroMutation = useMutation({
-    mutationFn: (newRubro: CompanyRubro) => api.updateCompanyRubro(company.id, newRubro),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["companies"] }),
-  });
-
-  return (
-    <select
-      className="inp"
-      aria-label={`Rubro de ${company.nombre}`}
-      style={{ minHeight: 40, width: 160 }}
-      value={company.rubro}
-      onChange={(e) => updateRubroMutation.mutate(e.target.value as CompanyRubro)}
-      disabled={updateRubroMutation.isPending}
-    >
-      {Object.entries(RUBRO_LABELS).map(([value, label]) => (
-        <option key={value} value={value}>
-          {label}
-        </option>
-      ))}
-    </select>
-  );
-}
+import { AMBIENTE_BADGE, AMBIENTE_LABELS } from "@/lib/format";
+import type { CompanyAmbiente } from "@/lib/types";
 
 function CompaniesPageContent() {
   const queryClient = useQueryClient();
@@ -47,7 +22,6 @@ function CompaniesPageContent() {
   const [nombre, setNombre] = useState("");
   const [nit, setNit] = useState("");
   const [ambiente, setAmbiente] = useState<CompanyAmbiente>("prueba");
-  const [rubro, setRubro] = useState<CompanyRubro>("lavanderia");
   const [adminEmail, setAdminEmail] = useState("");
   const [efipayClientId, setEfipayClientId] = useState("");
   const [efipayClientSecret, setEfipayClientSecret] = useState("");
@@ -58,7 +32,7 @@ function CompaniesPageContent() {
 
   const createMutation = useMutation({
     mutationFn: () =>
-      api.createCompany(nombre, nit, ambiente, rubro, adminEmail, {
+      api.createCompany(nombre, nit, ambiente, adminEmail, {
         efipay_client_id: efipayClientId || undefined,
         efipay_client_secret: efipayClientSecret || undefined,
         efipay_webhook_token: efipayWebhookToken || undefined,
@@ -68,7 +42,6 @@ function CompaniesPageContent() {
       setNombre("");
       setNit("");
       setAmbiente("prueba");
-      setRubro("lavanderia");
       setAdminEmail("");
       setEfipayClientId("");
       setEfipayClientSecret("");
@@ -171,19 +144,6 @@ function CompaniesPageContent() {
                 </button>
               </div>
             </div>
-            <div className="fld">
-              <label className="lbl" htmlFor="rub">
-                Rubro
-              </label>
-              <select id="rub" className="inp" value={rubro} onChange={(e) => setRubro(e.target.value as CompanyRubro)}>
-                {Object.entries(RUBRO_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <span className="hint">Define qué tipos de dispositivo puede dar de alta la empresa.</span>
-            </div>
           </div>
 
           <details className="acc" style={{ marginTop: 20 }}>
@@ -272,7 +232,6 @@ function CompaniesPageContent() {
                 <tr>
                   <th>Empresa</th>
                   <th>Ambiente</th>
-                  <th>Rubro</th>
                   <th>Dispositivos</th>
                   <th>Efí Pay</th>
                   <th>Suscripción</th>
@@ -295,9 +254,6 @@ function CompaniesPageContent() {
                         <span className={`bd ${AMBIENTE_BADGE[company.ambiente]}`}>
                           {AMBIENTE_LABELS[company.ambiente]}
                         </span>
-                      </td>
-                      <td>
-                        <RubroCell company={company} />
                       </td>
                       <td>{deviceCount}</td>
                       <td>

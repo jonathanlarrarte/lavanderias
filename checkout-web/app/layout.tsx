@@ -17,7 +17,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "QR Pagos",
+  title: "SpinPay",
   description: "Pagá tu sesión escaneando el QR del dispositivo",
 };
 

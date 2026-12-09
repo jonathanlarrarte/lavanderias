@@ -18,4 +18,10 @@ celery_app.conf.beat_schedule = {
         # tiene que correr seguido para alcanzar a confirmarla a tiempo.
         "schedule": 30.0,
     },
+    "procesar-correos": {
+        "task": "app.tasks.procesar_correos",
+        # Los correos (y el aviso de fin de ciclo) tienen que sentirse al
+        # instante; la cola vacía cuesta un SELECT.
+        "schedule": 10.0,
+    },
 }

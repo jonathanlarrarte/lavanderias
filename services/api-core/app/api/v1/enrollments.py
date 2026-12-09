@@ -11,12 +11,13 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import PlainTextResponse
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ca import get_ca_cert_pem
 from app.db import get_db
-from app.models import DeviceEnrollment
+from app.maquinas import maquinas_de_pi
+from app.models import Device, DeviceEnrollment
 from app.models.enums import EnrollmentStatus
 from app.schemas.enrollment import EnrollmentCreate, EnrollmentCreated, EnrollmentStatusOut
 
@@ -100,6 +101,15 @@ async def get_enrollment(
         device_id = enrollment.device_id
         enrollment.estado = EnrollmentStatus.retirado
         await db.commit()
+        device = None
+        if empresa_id is not None and device_id is not None:
+            # Sesión sin tenant: devices tiene RLS, así que se fija la
+            # empresa de este enrolamiento solo para esta lectura.
+            await db.execute(
+                text("SELECT set_config('app.current_empresa_id', :e, true)"),
+                {"e": str(empresa_id)},
+            )
+            device = await db.get(Device, device_id)
         return EnrollmentStatusOut(
             id=enrollment.id,
             estado=EnrollmentStatus.emitido,
@@ -107,6 +117,10 @@ async def get_enrollment(
             ca_cert_pem=get_ca_cert_pem(),
             empresa_id=empresa_id,
             device_id=device_id,
+            tipo=device.tipo if device else None,
+            codigo=device.codigo if device else None,
+            nombre=(device.ubicacion or device.codigo) if device else None,
+            maquinas=await maquinas_de_pi(db, device) if device else None,
         )
 
     return EnrollmentStatusOut(id=enrollment.id, estado=enrollment.estado)

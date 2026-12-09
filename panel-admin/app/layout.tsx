@@ -18,8 +18,8 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "QR Pagos · Consola",
-  description: "Consola de administración de la plataforma de pagos QR",
+  title: "SpinPay · Consola",
+  description: "Consola de administración de SpinPay — lavanderías con pago por QR",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

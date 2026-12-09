@@ -18,7 +18,7 @@ from cryptography.x509.oid import NameOID
 
 from app.config import get_settings
 
-CA_COMMON_NAME = "Plataforma QR — CA de dispositivos"
+CA_COMMON_NAME = "SpinPay — CA de dispositivos"
 CA_VALIDITY_DAYS = 3650
 DEVICE_CERT_VALIDITY_DAYS = 365
 EMQX_SERVER_COMMON_NAME = "emqx"
@@ -113,7 +113,7 @@ def get_ca_cert_pem() -> str:
 
 
 def _emqx_san_entries() -> list[x509.GeneralName]:
-    """"emqx"/"localhost" alcanzan para tráfico DENTRO del docker network
+    """ "emqx"/"localhost" alcanzan para tráfico DENTRO del docker network
     (mqtt-bridge, el simulador), pero un device real (la Pi) conecta por la
     IP pública del VPS — sin esa IP en el SAN, la verificación TLS del
     cliente falla con "IP address mismatch", aunque el handshake contra

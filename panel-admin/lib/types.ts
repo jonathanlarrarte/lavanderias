@@ -2,17 +2,12 @@ import type { UserRole } from "@/lib/auth";
 
 export type CompanyAmbiente = "prueba" | "produccion";
 
-// Una empresa administra UN solo rubro — fija para siempre qué DeviceTipo
-// puede dar de alta (ver RUBRO_DEVICE_TIPOS en lib/format.ts) y qué UI le
-// muestra /mi-empresa.
-export type CompanyRubro = "lavanderia" | "arcades" | "masajes" | "otro";
-
 export interface Company {
   id: string;
   nombre: string;
   nit: string;
   ambiente: CompanyAmbiente;
-  rubro: CompanyRubro;
+  registro_abierto: boolean;
   created_at: string;
   efipay_configured: boolean;
 }
@@ -34,7 +29,7 @@ export interface MeCompany {
   nombre: string;
   nit: string;
   ambiente: CompanyAmbiente;
-  rubro: CompanyRubro;
+  registro_abierto: boolean;
   plan_nombre: string | null;
   max_devices: number;
   device_count: number;
@@ -51,11 +46,13 @@ export interface ApiKeyCreated extends ApiKey {
   api_key: string;
 }
 
-export type DeviceTipo = "masajes" | "garra" | "lavadora" | "secadora" | "otro";
+// SpinPay es solo lavanderías: cada dispositivo (canal de relé) es una lavadora o una secadora.
+export type DeviceTipo = "lavadora" | "secadora";
 export type DeviceEstado = "idle" | "active" | "offline" | "maintenance" | "suspendido";
 
 export interface Device {
   id: string;
+  codigo: string; // LV-0001 / SC-0002 — se escribe a mano en la app
   tipo: DeviceTipo;
   ubicacion: string | null;
   estado: DeviceEstado;
@@ -65,6 +62,10 @@ export interface Device {
   // local del device-agent (ver README, sección actuadores).
   pulso_ms: number | null;
   pulso_gap_ms: number | null;
+  // Segunda máquina de la misma Raspberry Pi (canal 2 del relé): apunta al
+  // dispositivo vinculado. null = es la Pi (canal 1).
+  principal_id?: string | null;
+  canal?: number;
 }
 
 export interface DeviceWithCompany extends Device {
@@ -102,15 +103,17 @@ export interface PlatformInvoice {
   creado_at: string;
 }
 
-export type PricingModalidad = "tiempo" | "intentos";
+// Solo "tiempo": el relé queda activo los minutos del ciclo.
+export type PricingModalidad = "tiempo";
 
 export interface PricingPlan {
   id: string;
   device_id: string | null;
   nombre: string;
   modalidad: PricingModalidad;
-  valor: number; // minutos si modalidad=tiempo, intentos/pulsos si modalidad=intentos
+  valor: number; // minutos del ciclo
   precio_centavos: number;
+  descripcion: string | null; // "Fría", "40°" — lo ve el arrendatario
   created_at: string;
 }
 
@@ -148,4 +151,48 @@ export interface CompanyUserCreated {
   email: string;
   rol: UserRole;
   temp_password: string;
+}
+
+// --- Wallet de arrendatarios (portal de empresa, /usuarios) ---
+
+export type EndUserEstado = "pendiente" | "aprobado" | "rechazado" | "suspendido";
+export type WalletMovimientoTipo = "recarga" | "uso" | "ajuste";
+
+export interface EndUser {
+  id: string;
+  nombre: string;
+  email: string;
+  celular: string | null;
+  apartamento: string | null;
+  estado: EndUserEstado;
+  saldo_centavos: number;
+  created_at: string;
+  aprobado_at: string | null;
+}
+
+export interface WalletMovimiento {
+  id: string;
+  tipo: WalletMovimientoTipo;
+  monto_centavos: number;
+  saldo_resultante_centavos: number;
+  concepto: string;
+  detalle: string | null;
+  device_tipo: DeviceTipo | null;
+  created_at: string;
+}
+
+export interface EndUserDetail extends EndUser {
+  movimientos: WalletMovimiento[];
+}
+
+export interface EndUserCreated extends EndUser {
+  password_temporal: string | null;
+}
+
+export interface EndUserInput {
+  nombre?: string;
+  email?: string;
+  celular?: string | null;
+  apartamento?: string | null;
+  estado?: EndUserEstado;
 }

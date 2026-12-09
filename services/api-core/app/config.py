@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # alcanzable desde internet (ver app/efipay.py). Sin dominio/TLS
     # todavía, en el VPS se fija a http://<ip-pública>:8000 vía .env.
     api_public_base_url: str = "http://localhost:8000"
+    # Base pública de la PWA de arrendatarios — Efí Pay vuelve acá al
+    # terminar una recarga de wallet.
+    app_web_base_url: str = "http://localhost:3002"
 
     # --- Efí Pay (cliente final, pasarela real) — cada empresa es su
     # propia recaudadora, así que client_id/client_secret/webhook_token/

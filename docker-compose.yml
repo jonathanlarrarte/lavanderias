@@ -134,6 +134,7 @@ services:
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro
+      - ./infra/email-assets:/usr/share/nginx/email:ro
     ports:
       - "80:80"
       - "443:443"
@@ -197,6 +198,18 @@ services:
         NEXT_PUBLIC_API_URL: ${CHECKOUT_NEXT_PUBLIC_API_URL:-}
     ports:
       - "127.0.0.1:3001:3000"   # ver nota de seguridad en el puerto de api-core arriba
+    depends_on:
+      - api-core
+
+  # PWA de arrendatarios (spinpay.unyrealsoftapp.com): wallet, máquinas, QR.
+  app-web:
+    restart: unless-stopped
+    build:
+      context: ./app-web
+      args:
+        NEXT_PUBLIC_API_URL: ${APP_NEXT_PUBLIC_API_URL:-}
+    ports:
+      - "127.0.0.1:3002:3000"   # ver nota de seguridad en el puerto de api-core arriba
     depends_on:
       - api-core
 

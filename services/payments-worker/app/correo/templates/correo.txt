@@ -1,0 +1,18 @@
+{{ c.chip.texto | upper }}
+{% if c.monto %}{{ c.monto }}
+{% endif %}
+{{ c.titulo }}
+
+{% for p in c.parrafos %}{{ p | sintags }}
+
+{% endfor %}{% for paso in c.pasos %}{{ (loop.index ~ '.') if paso.estado == 'guia' else ('[x]' if paso.estado == 'hecho' else ('[>]' if paso.estado == 'actual' else '[ ]')) }} {{ paso.texto }}
+{% endfor %}{% if c.pasos %}
+{% endif %}{% for etiqueta, valor in c.filas %}{{ etiqueta }}: {{ valor }}
+{% endfor %}{% if c.filas %}
+{% endif %}{% if c.cta %}{{ c.cta[0] }}: {{ c.cta[1] }}
+
+{% endif %}{% if c.nota %}{{ c.nota }}
+
+{% endif %}--
+{{ c.pie }}
+SpinPay · Lavandería sin monedas para {{ c.empresa }}

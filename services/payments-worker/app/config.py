@@ -12,5 +12,19 @@ class Settings:
     # del mismo .env compartido (env_file en docker-compose.yml).
     app_encryption_key: str = os.environ.get("APP_ENCRYPTION_KEY", "")
 
+    # --- Correos (app/correo/) ---
+    resend_api_key: str = os.environ.get("RESEND_API_KEY", "")
+    email_from: str = os.environ.get("EMAIL_FROM", "SpinPay <no-reply@localhost>")
+    app_web_base_url: str = os.environ.get("APP_WEB_BASE_URL", "http://localhost:3002").rstrip("/")
+    panel_web_base_url: str = os.environ.get("PANEL_WEB_BASE_URL", "http://localhost:3000").rstrip(
+        "/"
+    )
+    # GIFs animados de infra/email-assets, servidos por nginx. La versión
+    # va en la ruta para poder cachearlos para siempre (ver generar.py).
+    email_assets_base_url: str = os.environ.get(
+        "EMAIL_ASSETS_BASE_URL",
+        os.environ.get("API_PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/") + "/email/v1",
+    )
+
 
 settings = Settings()

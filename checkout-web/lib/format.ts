@@ -1,11 +1,8 @@
 import type { DeviceTipo } from "@/lib/types";
 
 export const DEVICE_TIPO_LABELS: Record<DeviceTipo, string> = {
-  masajes: "Masajes",
-  garra: "Garra",
   lavadora: "Lavadora",
   secadora: "Secadora",
-  otro: "Dispositivo",
 };
 
 export function formatCentavos(centavos: number): string {
@@ -16,9 +13,9 @@ export function formatCentavos(centavos: number): string {
   });
 }
 
-export function formatValor(modalidad: "tiempo" | "intentos", valor: number): string {
-  if (modalidad === "tiempo") return `${valor} minuto${valor === 1 ? "" : "s"}`;
-  return `${valor} intento${valor === 1 ? "" : "s"}`;
+// `modalidad` siempre es "tiempo" (SpinPay solo cobra ciclos por minutos).
+export function formatValor(_modalidad: "tiempo", valor: number): string {
+  return `${valor} minuto${valor === 1 ? "" : "s"}`;
 }
 
 export function formatCountdown(seconds: number): string {

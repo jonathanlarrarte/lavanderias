@@ -34,6 +34,7 @@ async def list_all_devices(db: AsyncSession = Depends(get_admin_db)) -> list[Dev
     return [
         DeviceWithCompanyOut(
             id=device.id,
+            codigo=device.codigo,
             tipo=device.tipo,
             ubicacion=device.ubicacion,
             estado=device.estado,

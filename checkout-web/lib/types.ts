@@ -1,6 +1,6 @@
 export type SessionEstado = "pendiente" | "pagado" | "expirado" | "activo" | "completado";
-export type PricingModalidad = "tiempo" | "intentos";
-export type DeviceTipo = "masajes" | "garra" | "lavadora" | "secadora" | "otro";
+export type PricingModalidad = "tiempo";
+export type DeviceTipo = "lavadora" | "secadora";
 export type DeviceEstado = "idle" | "active" | "offline" | "maintenance" | "suspendido";
 
 export interface StorefrontPlan {

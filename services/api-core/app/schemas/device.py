@@ -15,6 +15,7 @@ class DeviceOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    codigo: str
     tipo: DeviceType
     ubicacion: str | None
     estado: DeviceStatus
@@ -22,6 +23,15 @@ class DeviceOut(BaseModel):
     created_at: datetime
     pulso_ms: int | None
     pulso_gap_ms: int | None
+    principal_id: uuid.UUID | None = None
+    canal: int = 1
+
+
+class SegundaMaquinaIn(BaseModel):
+    """Agrega la máquina del canal 2 a una Pi ya enrolada."""
+
+    tipo: DeviceType
+    ubicacion: str | None = Field(default=None, max_length=255)
 
 
 class DevicePulseUpdate(BaseModel):
@@ -34,10 +44,8 @@ class DevicePulseUpdate(BaseModel):
     `tipo` es aparte: no tiene nada que ver con el pulso, pero no existía
     ningún otro PATCH de dispositivo donde colgarlo — reclasificar un
     device ya dado de alta (ej. de alta a mano con el tipo equivocado, o
-    un rubro que cambió) sin tener que borrarlo y perder su certificado/
-    historial. `None` = no tocarlo. Se valida contra el rubro de la
-    empresa igual que en el alta (ver ensure_tipo_matches_rubro) — no se
-    puede dejar un device con un tipo que su empresa no admite."""
+    una máquina reemplazada por otra de distinto tipo) sin tener que
+    borrarlo y perder su certificado/historial. `None` = no tocarlo."""
 
     pulso_ms: int | None = Field(default=None, ge=10, le=2000)
     pulso_gap_ms: int | None = Field(default=None, ge=10, le=2000)

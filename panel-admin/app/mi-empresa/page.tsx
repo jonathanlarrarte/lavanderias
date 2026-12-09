@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import { AdmShell } from "@/components/AdmShell";
 import { AuthGuard } from "@/components/AuthGuard";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
-import { DevicePulseConfig } from "@/components/DevicePulseConfig";
+import { SegundaMaquina } from "@/components/SegundaMaquina";
 import { LaundryMachineIcon } from "@/components/LaundryMachineIcon";
 import { LinkDeviceDrawer } from "@/components/LinkDeviceDrawer";
 import { api, ApiError } from "@/lib/api";
@@ -21,7 +21,7 @@ import {
 } from "@/lib/format";
 import type { Device, DeviceSessionStats, DeviceTipo, PricingModalidad } from "@/lib/types";
 
-/** Ícono genérico (rubros sin ilustración propia: arcades/masajes/otro) —
+/** Ícono genérico de respaldo —
  * mismo lenguaje que .tile-art, sin la metáfora de máquina de lavandería. */
 function GenericDeviceIcon() {
   return (
@@ -39,6 +39,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
   const [modalidad, setModalidad] = useState<PricingModalidad>("tiempo");
   const [valor, setValor] = useState("");
   const [precio, setPrecio] = useState("");
+  const [descripcion, setDescripcion] = useState("");
   const [planError, setPlanError] = useState<string | null>(null);
 
   const plansQuery = useQuery({
@@ -53,6 +54,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
     setModalidad("tiempo");
     setValor("");
     setPrecio("");
+    setDescripcion("");
     setPlanError(null);
   }
 
@@ -62,6 +64,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
     setModalidad(plan.modalidad);
     setValor(String(plan.valor));
     setPrecio(String(plan.precio_centavos / 100));
+    setDescripcion(plan.descripcion ?? "");
     setPlanError(null);
   }
 
@@ -73,6 +76,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
         modalidad,
         valor: Number(valor),
         precio_centavos: Math.round(Number(precio) * 100),
+        descripcion: descripcion.trim() || null,
       }),
     onSuccess: () => {
       resetForm();
@@ -88,6 +92,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
         modalidad,
         valor: Number(valor),
         precio_centavos: Math.round(Number(precio) * 100),
+        descripcion: descripcion.trim() || null,
       }),
     onSuccess: () => {
       resetForm();
@@ -118,7 +123,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
               <div className="grow">
                 <div className="strong">{plan.nombre}</div>
                 <div className="small muted">
-                  {plan.modalidad === "tiempo" ? "Tiempo" : "Intentos"} · {plan.valor}
+                  {plan.valor} min{plan.descripcion ? ` · ${plan.descripcion}` : ""}
                 </div>
               </div>
               <span className="strong">{formatCentavos(plan.precio_centavos)}</span>
@@ -179,23 +184,22 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
             required
           />
         </div>
-        <div className="fld" style={{ flex: "1 1 130px" }}>
-          <label className="lbl" htmlFor={`pm-${deviceId}`}>
-            Modalidad
+        <div className="fld" style={{ flex: "2 1 160px" }}>
+          <label className="lbl" htmlFor={`pd-${deviceId}`}>
+            Descripción (opcional)
           </label>
-          <select
-            id={`pm-${deviceId}`}
+          <input
+            id={`pd-${deviceId}`}
             className="inp"
-            value={modalidad}
-            onChange={(e) => setModalidad(e.target.value as PricingModalidad)}
-          >
-            <option value="tiempo">Tiempo</option>
-            <option value="intentos">Intentos</option>
-          </select>
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="ej. Agua caliente"
+            maxLength={60}
+          />
         </div>
         <div className="fld" style={{ flex: "1 1 90px" }}>
           <label className="lbl" htmlFor={`pv-${deviceId}`}>
-            {modalidad === "tiempo" ? "Minutos" : "Intentos"}
+            Minutos del ciclo
           </label>
           <input
             id={`pv-${deviceId}`}
@@ -203,7 +207,7 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
             value={valor}
             onChange={(e) => setValor(e.target.value)}
             inputMode="numeric"
-            placeholder={modalidad === "tiempo" ? "30" : "1"}
+            placeholder="30"
             required
           />
         </div>
@@ -247,30 +251,19 @@ function DevicePricingPlans({ deviceId }: { deviceId: string }) {
 
 function DeviceDetailModal({
   device,
+  devices,
   deviceStats,
   onClose,
 }: {
   device: Device;
+  devices: Device[];
   deviceStats?: DeviceSessionStats;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [pulseError, setPulseError] = useState<string | null>(null);
   const [showDelete, setShowDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const online = isDeviceOnline(device.ultimo_heartbeat_at);
-
-  const pulseMutation = useMutation({
-    mutationFn: (vars: { pulsoMs: number | null; pulsoGapMs: number | null }) =>
-      api.updateMyDevicePulse(device.id, vars.pulsoMs, vars.pulsoGapMs),
-    onSuccess: () => {
-      setPulseError(null);
-      queryClient.invalidateQueries({ queryKey: ["me", "devices"] });
-    },
-    onError: (err) => {
-      setPulseError(err instanceof ApiError ? err.message : "Error guardando el pulso");
-    },
-  });
 
   const deleteMutation = useMutation({
     mutationFn: (confirmId: string) => api.deleteMyDevice(device.id, confirmId),
@@ -291,6 +284,7 @@ function DeviceDetailModal({
         <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <h2 style={{ fontSize: 19, fontWeight: 700 }}>{device.ubicacion ?? "Sin ubicación"}</h2>
+            {device.codigo && <div className="mono small muted">Código {device.codigo}</div>}
             <div className="row" style={{ gap: 8, marginTop: 8 }}>
               <span className={`conn ${online ? "ok" : ""}`}>
                 <span className={`dot ${online ? "dot-ok" : ""}`} />
@@ -332,11 +326,14 @@ function DeviceDetailModal({
         )}
 
         <hr className="rule" />
-        <DevicePulseConfig
+        <SegundaMaquina
           device={device}
-          saving={pulseMutation.isPending}
-          error={pulseError}
-          onSave={(pulsoMs, pulsoGapMs) => pulseMutation.mutate({ pulsoMs, pulsoGapMs })}
+          devices={devices}
+          agregar={async (tipo, ubicacion) => {
+            await api.addMySecondMachine(device.id, tipo, ubicacion);
+            await queryClient.invalidateQueries({ queryKey: ["me", "devices"] });
+            await queryClient.invalidateQueries({ queryKey: ["me", "company"] });
+          }}
         />
 
         <hr className="rule" />
@@ -380,7 +377,16 @@ function DeviceDetailModal({
   );
 }
 
-function DeviceCard({ device, onOpen }: { device: Device; onOpen: () => void }) {
+function DeviceCard({
+  device,
+  devices,
+  onOpen,
+}: {
+  device: Device;
+  devices: Device[];
+  onOpen: () => void;
+}) {
+  const puedeSegunda = !device.principal_id && !devices.some((d) => d.principal_id === device.id);
   const online = isDeviceOnline(device.ultimo_heartbeat_at);
   const isLavanderia = device.tipo === "lavadora" || device.tipo === "secadora";
   const pill = isLavanderia
@@ -397,8 +403,29 @@ function DeviceCard({ device, onOpen }: { device: Device; onOpen: () => void }) 
 
   return (
     <article className="dev">
-      <div className="dev-art">
-        <span className="bd bd-a dev-tag">{DEVICE_TIPO_LABELS[device.tipo]}</span>
+      <div className="dev-art" style={{ position: "relative" }}>
+        <span className="bd bd-a dev-tag">
+          {DEVICE_TIPO_LABELS[device.tipo]}
+          {device.codigo ? ` · ${device.codigo}` : ""}
+          {device.principal_id ? " · Botón 2" : ""}
+        </span>
+        {puedeSegunda && (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label="Agregar segunda máquina a este dispositivo"
+            title="Agregar segunda máquina (lavadora o secadora) a esta Raspberry Pi"
+            style={{
+              position: "absolute", top: 10, right: 10, width: 34, height: 34, borderRadius: "50%",
+              border: "1px solid var(--line, rgba(0,0,0,.12))", background: "var(--card, #fff)",
+              display: "grid", placeItems: "center", cursor: "pointer", color: "var(--accent)",
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        )}
         {isLavanderia ? (
           <LaundryMachineIcon kind={device.tipo as "lavadora" | "secadora"} state={machineState} size={100} />
         ) : (
@@ -608,7 +635,7 @@ function MiEmpresaContent() {
         ) : (
           <div className="devs">
             {filteredDevices.map((device) => (
-              <DeviceCard key={device.id} device={device} onOpen={() => setSelectedDeviceId(device.id)} />
+              <DeviceCard key={device.id} device={device} devices={devices} onOpen={() => setSelectedDeviceId(device.id)} />
             ))}
             {!atLimit && company && company.max_devices > 0 && (
               <button type="button" className="dev-add" onClick={() => setDrawerOpen(true)}>
@@ -631,7 +658,6 @@ function MiEmpresaContent() {
         <LinkDeviceDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          rubro={company.rubro}
           limitMessage={`Usás ${company.device_count} de ${company.max_devices} dispositivos.${remaining > 0 ? ` Te quedan ${remaining}.` : ""}`}
           atLimit={atLimit}
           onLinkByCode={(codigo, tipo, ubicacion) => linkEnrollmentMutation.mutate({ codigo, tipo, ubicacion })}
@@ -650,6 +676,7 @@ function MiEmpresaContent() {
           return (
             <DeviceDetailModal
               device={selected}
+              devices={devices}
               deviceStats={stats?.por_dispositivo.find((d) => d.device_id === selected.id)}
               onClose={() => setSelectedDeviceId(null)}
             />

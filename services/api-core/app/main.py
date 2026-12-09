@@ -12,7 +12,7 @@ logger = structlog.get_logger()
 
 settings = get_settings()
 
-app = FastAPI(title="Plataforma QR — api-core", version="0.1.0")
+app = FastAPI(title="SpinPay API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -20,6 +20,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Para que el panel lea el nombre del archivo en las descargas de reportes.
+    expose_headers=["Content-Disposition"],
 )
 
 app.include_router(api_router)

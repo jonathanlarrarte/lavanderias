@@ -12,7 +12,7 @@ from app.ca import sign_device_csr
 from app.core.crypto import encrypt_secret
 from app.core.security import generate_api_key, hash_password
 from app.db import get_admin_db
-from app.device_rubro import ensure_tipo_matches_rubro
+from app.maquinas import agregar_segunda, config_pi, enviar_config
 from app.models import (
     ApiKey,
     Company,
@@ -47,14 +47,14 @@ from app.schemas.company import (
     CompanyCreated,
     CompanyEfipayUpdate,
     CompanyOut,
-    CompanyRubroUpdate,
+    CompanyRegistroUpdate,
     CompanyUserCreate,
     CompanyUserCreated,
     CompanyUserOut,
     CompanyUserPasswordReset,
     CompanyUserUpdate,
 )
-from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate
+from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate, SegundaMaquinaIn
 from app.schemas.enrollment import EnrollmentLink
 from app.schemas.pricing_plan import PricingPlanCreate, PricingPlanOut, PricingPlanUpdate
 from app.schemas.stats import CompanyStatsOut
@@ -113,9 +113,7 @@ async def create_company(
     contraseña temporal se genera al azar y se devuelve UNA sola vez en la
     respuesta (mismo criterio que ApiKeyCreated: no se puede recuperar
     después, hay que pasársela a la empresa en el momento)."""
-    company = Company(
-        nombre=payload.nombre, nit=payload.nit, ambiente=payload.ambiente, rubro=payload.rubro
-    )
+    company = Company(nombre=payload.nombre, nit=payload.nit, ambiente=payload.ambiente)
     _apply_efipay_fields(
         company,
         efipay_client_id=payload.efipay_client_id,
@@ -157,7 +155,7 @@ async def create_company(
         nombre=company.nombre,
         nit=company.nit,
         ambiente=company.ambiente,
-        rubro=company.rubro,
+        registro_abierto=company.registro_abierto,
         created_at=company.created_at,
         efipay_configured=company.efipay_configured,
         admin_email=admin_user.email,
@@ -227,6 +225,24 @@ async def delete_company(
 
 
 @router.patch(
+    "/{empresa_id}/registro",
+    response_model=CompanyOut,
+    dependencies=[Depends(require_super_admin)],
+)
+async def update_company_registro(
+    empresa_id: str, payload: CompanyRegistroUpdate, db: AsyncSession = Depends(get_admin_db)
+) -> Company:
+    """Abre/cierra el registro de arrendatarios desde la PWA (si la empresa
+    aparece en la lista de GET /app/empresas)."""
+    company = await db.get(Company, empresa_id)
+    if company is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
+    company.registro_abierto = payload.registro_abierto
+    await db.commit()
+    return company
+
+
+@router.patch(
     "/{empresa_id}/ambiente",
     response_model=CompanyOut,
     dependencies=[Depends(require_super_admin)],
@@ -243,27 +259,6 @@ async def update_company_ambiente(
     if company is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
     company.ambiente = payload.ambiente
-    await db.commit()
-    return company
-
-
-@router.patch(
-    "/{empresa_id}/rubro",
-    response_model=CompanyOut,
-    dependencies=[Depends(require_super_admin)],
-)
-async def update_company_rubro(
-    empresa_id: str, payload: CompanyRubroUpdate, db: AsyncSession = Depends(get_admin_db)
-) -> Company:
-    """Corrige el rubro de una empresa ya creada — pensado sobre todo para
-    las que quedaron en 'otro' al migrar (ver alembic 0013) o para
-    arreglar una que mezcló tipos de device antes de que esta regla
-    existiera. No valida los devices ya existentes contra el rubro nuevo —
-    eso queda a mano de quien lo cambia, ver RUBRO_DEVICE_TIPOS."""
-    company = await db.get(Company, empresa_id)
-    if company is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
-    company.rubro = payload.rubro
     await db.commit()
     return company
 
@@ -490,8 +485,6 @@ async def create_company_device(
     company = await db.get(Company, empresa_id)
     if company is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
-    ensure_tipo_matches_rubro(company.rubro, payload.tipo)
-
     device = Device(empresa_id=company.id, tipo=payload.tipo, ubicacion=payload.ubicacion)
     db.add(device)
     await db.flush()
@@ -523,14 +516,15 @@ async def update_company_device_pulse(
         )
 
     if payload.tipo is not None:
-        company = await db.get(Company, empresa_id)
-        assert company is not None  # device.empresa_id ya lo garantiza
-        ensure_tipo_matches_rubro(company.rubro, payload.tipo)
         device.tipo = payload.tipo
 
     device.pulso_ms = payload.pulso_ms
     device.pulso_gap_ms = payload.pulso_gap_ms
+    await db.flush()
+    config = await config_pi(db, device) if payload.tipo is not None else None
     await db.commit()
+    if config is not None:
+        await enviar_config(config)
     return device
 
 
@@ -560,8 +554,38 @@ async def delete_company_device(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="El ID no coincide con el del dispositivo — no se borró nada.",
         )
+    # Era la segunda máquina: la Pi vuelve a mostrar una sola.
+    config = await config_pi(db, device, sin=device.id) if device.principal_id else None
     await db.delete(device)
     await db.commit()
+    if config is not None:
+        await enviar_config(config)
+
+
+@router.post(
+    "/{empresa_id}/devices/{device_id}/segunda-maquina",
+    response_model=DeviceOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_super_admin)],
+)
+async def add_company_second_machine(
+    empresa_id: str,
+    device_id: str,
+    payload: SegundaMaquinaIn,
+    db: AsyncSession = Depends(get_admin_db),
+) -> Device:
+    """El "+" de la ficha del dispositivo: suma la máquina del canal 2 a
+    una Pi ya enrolada, sin otro código de vinculación."""
+    principal = await db.get(Device, device_id)
+    if principal is None or str(principal.empresa_id) != empresa_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Dispositivo no encontrado"
+        )
+    segunda = await agregar_segunda(db, principal.id, payload.tipo, payload.ubicacion)
+    config = await config_pi(db, principal)
+    await db.commit()
+    await enviar_config(config)
+    return segunda
 
 
 @router.get(
@@ -612,6 +636,7 @@ async def create_company_pricing_plan(
         modalidad=payload.modalidad,
         valor=payload.valor,
         precio_centavos=payload.precio_centavos,
+        descripcion=payload.descripcion,
     )
     db.add(plan)
     await db.flush()
@@ -625,7 +650,10 @@ async def create_company_pricing_plan(
     dependencies=[Depends(require_super_admin)],
 )
 async def update_company_pricing_plan(
-    empresa_id: str, plan_id: str, payload: PricingPlanUpdate, db: AsyncSession = Depends(get_admin_db)
+    empresa_id: str,
+    plan_id: str,
+    payload: PricingPlanUpdate,
+    db: AsyncSession = Depends(get_admin_db),
 ) -> PricingPlan:
     plan = await db.get(PricingPlan, plan_id)
     if plan is None or str(plan.empresa_id) != empresa_id:
@@ -639,6 +667,8 @@ async def update_company_pricing_plan(
         plan.valor = payload.valor
     if payload.precio_centavos is not None:
         plan.precio_centavos = payload.precio_centavos
+    if "descripcion" in payload.model_fields_set:
+        plan.descripcion = payload.descripcion
     await db.flush()
     await db.commit()
     return plan
@@ -675,8 +705,6 @@ async def link_enrollment(
     company = await db.get(Company, empresa_id)
     if company is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
-    ensure_tipo_matches_rubro(company.rubro, payload.tipo)
-
     result = await db.execute(
         select(DeviceEnrollment).where(DeviceEnrollment.codigo == payload.codigo)
     )

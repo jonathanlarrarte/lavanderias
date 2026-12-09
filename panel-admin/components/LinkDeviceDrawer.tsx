@@ -1,17 +1,14 @@
 "use client";
 
 import { FormEvent, useRef, useState } from "react";
-import { DEVICE_TIPO_LABELS, RUBRO_DEVICE_TIPOS } from "@/lib/format";
+import { DEVICE_TIPO_LABELS, DEVICE_TIPOS } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
-import type { CompanyRubro, DeviceTipo } from "@/lib/types";
+import type { DeviceTipo } from "@/lib/types";
 
 /** Ícono chico y estático (sin animación) para elegir Lavadora/Secadora en
  * las tarjetas de radio — mismas clases .mc que el resto del sistema de
  * diseño, no el componente animado de DeviceVisualCard (acá es solo un
- * selector, no un estado real de máquina). Para tipos sin ilustración
- * propia (garra/masajes/otro) cae a un genérico — hoy nunca pasa en la
- * práctica: ningún rubro salvo lavandería tiene más de un tipo, así que
- * este selector no se renderiza para esos casos. */
+ * selector, no un estado real de máquina). */
 function TipoIcon({ tipo }: { tipo: DeviceTipo }) {
   if (tipo === "lavadora" || tipo === "secadora") {
     return (
@@ -81,7 +78,6 @@ function DigitCode({ value, onChange }: { value: string; onChange: (v: string) =
 export function LinkDeviceDrawer({
   open,
   onClose,
-  rubro,
   limitMessage,
   atLimit,
   onLinkByCode,
@@ -93,7 +89,6 @@ export function LinkDeviceDrawer({
 }: {
   open: boolean;
   onClose: () => void;
-  rubro: CompanyRubro;
   /** Omitido = sin tope (alta por super-admin). Presente = self-service,
    * acotado por el plan de la empresa. */
   limitMessage?: string;
@@ -106,7 +101,7 @@ export function LinkDeviceDrawer({
   manualError: string | null;
 }) {
   const [theme] = useTheme();
-  const allowedTipos = RUBRO_DEVICE_TIPOS[rubro];
+  const allowedTipos = DEVICE_TIPOS;
 
   const [codigo, setCodigo] = useState("");
   const [tipo, setTipo] = useState<DeviceTipo>(allowedTipos[0]);
@@ -185,8 +180,7 @@ export function LinkDeviceDrawer({
                     ))}
                   </div>
                   <div className="hint" style={{ marginTop: 8 }}>
-                    Tu rubro admite {allowedTipos.map((t) => DEVICE_TIPO_LABELS[t].toLowerCase()).join(" y ")}. Si
-                    solo admitiera un tipo, este paso no aparecería.
+                    Cada canal de relé controla una sola máquina: elegí qué tipo es.
                   </div>
                 </fieldset>
               )}

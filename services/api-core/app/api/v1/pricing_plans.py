@@ -39,6 +39,7 @@ async def create_pricing_plan(
         modalidad=payload.modalidad,
         valor=payload.valor,
         precio_centavos=payload.precio_centavos,
+        descripcion=payload.descripcion,
     )
     db.add(plan)
     await db.flush()
