@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E4EEF2;font-family:'Plus Jakarta Sans',sans-serif;color:#0E2A3B;-webkit-font-smoothing:antialiased}
+a{color:#0B6A88}a:hover{color:#0E2A3B}
+input,textarea,button{font-family:inherit}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-.7px)}75%{transform:translateX(.7px)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes pulse{0%,100%{transform:scale(.8);opacity:.4}50%{transform:scale(1.2);opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes rise{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-20px);opacity:0}}
+@keyframes steam{0%{transform:translateY(0) scale(1);opacity:0}20%{opacity:.85}100%{transform:translateY(-30px) scale(1.4);opacity:0}}
+@keyframes ripple{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.55);opacity:0}}
+@keyframes sweep{0%,100%{transform:translateY(0)}50%{transform:translateY(100px)}}
+@keyframes slosh{from{transform:translateX(0)}to{transform:translateX(-25px)}}
+@keyframes glow{0%,100%{opacity:.12}50%{opacity:.42}}
+@keyframes door{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.72)}}
+@keyframes twinkle{0%,100%{transform:scale(.2);opacity:0}50%{transform:scale(1);opacity:1}}
+@keyframes wave{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes bub{0%{transform:translateY(0);opacity:0}10%{opacity:.8}100%{transform:translateY(-200px);opacity:0}}
+@keyframes bar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@keyframes drop{0%{transform:translateY(-130%);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes pop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+
+<div style="padding:72px 72px 120px;display:flex;flex-direction:column;gap:96px;min-width:1500px">
+
+<header style="display:flex;flex-direction:column;gap:10px;max-width:900px">
+  <span style="font:700 13px 'Plus Jakarta Sans';letter-spacing:.12em;text-transform:uppercase;color:#0B6A88">Lavandería · v2</span>
+  <h1 style="margin:0;font:800 56px/1 'Bricolage Grotesque';letter-spacing:-.02em">Wallet, pago de ciclos y estados de máquina</h1>
+  <p style="margin:0;font:500 17px/1.5 'Plus Jakarta Sans';color:#52666F;text-wrap:pretty">Extiende el sistema de LEEME.md. Las pantallas de la app son interactivas: recarga, escanea, elige ciclo, edita tu perfil y abre la puerta al terminar. El registro de máquinas se hace desde el admin. El panel admin usa su propia paleta.</p>
+</header>
+
+<section data-screen-label="Estados de máquina" style="display:flex;flex-direction:column;gap:28px">
+  <div style="display:flex;align-items:baseline;gap:16px">
+    <h2 style="margin:0;font:800 34px 'Bricolage Grotesque'">Máquinas animadas</h2>
+    <span style="font:500 15px 'Plus Jakarta Sans';color:#52666F">9 estados × lavadora y secadora · “Lista” y “Puerta abierta” son nuevos</span>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;gap:14px">
+      <sc-for list="{{ washRow }}" as="t" hint-placeholder-count="9">
+        <div style="width:152px;height:236px;border-radius:22px;background:{{ t.bg }};display:flex;flex-direction:column;align-items:center;padding:22px 10px 14px;gap:12px;position:relative;box-sizing:border-box">
+          <sc-if value="{{ t.isNew }}"><span style="position:absolute;top:10px;left:10px;font:700 10px 'Plus Jakarta Sans';letter-spacing:.08em;text-transform:uppercase;background:#0E2A3B;color:#fff;padding:3px 7px;border-radius:6px">Nuevo</span></sc-if>
+          <div style="height:120px;display:flex;align-items:flex-end">{{ t.svg }}</div>
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:{{ t.pbg }};color:{{ t.pfg }};font:700 12px 'Plus Jakarta Sans'"><span style="width:7px;height:7px;border-radius:50%;background:{{ t.pdot }}"></span>{{ t.label }}</span>
+          <span style="font:500 11px/1.35 ui-monospace,Menlo,monospace;color:#52666F;text-align:center">{{ t.anim }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:14px">
+      <sc-for list="{{ dryRow }}" as="t" hint-placeholder-count="9">
+        <div style="width:152px;height:236px;border-radius:22px;background:{{ t.bg }};display:flex;flex-direction:column;align-items:center;padding:22px 10px 14px;gap:12px;position:relative;box-sizing:border-box">
+          <sc-if value="{{ t.isNew }}"><span style="position:absolute;top:10px;left:10px;font:700 10px 'Plus Jakarta Sans';letter-spacing:.08em;text-transform:uppercase;background:#0E2A3B;color:#fff;padding:3px 7px;border-radius:6px">Nuevo</span></sc-if>
+          <div style="height:120px;display:flex;align-items:flex-end">{{ t.svg }}</div>
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:{{ t.pbg }};color:{{ t.pfg }};font:700 12px 'Plus Jakarta Sans'"><span style="width:7px;height:7px;border-radius:50%;background:{{ t.pdot }}"></span>{{ t.label }}</span>
+          <span style="font:500 11px/1.35 ui-monospace,Menlo,monospace;color:#52666F;text-align:center">{{ t.anim }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</section>
+
+<section data-screen-label="App arrendatarios" style="display:flex;flex-direction:column;gap:32px">
+  <div style="display:flex;align-items:baseline;gap:16px">
+    <h2 style="margin:0;font:800 34px 'Bricolage Grotesque'">App de arrendatarios</h2>
+    <span style="font:500 15px 'Plus Jakarta Sans';color:#52666F">390 × 844 · toca para interactuar</span>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:72px 56px">
+
+    <!-- 01 WALLET -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <span style="font:700 14px 'Plus Jakarta Sans';color:#52666F">01 · Wallet + historial</span>
+      <div data-screen-label="01 Wallet" style="width:390px;height:844px;border-radius:46px;background:#F2F8FA;overflow:hidden;position:relative;box-shadow:0 0 0 10px #0E2A3B,0 40px 70px -30px rgba(14,42,59,.5);display:flex;flex-direction:column">
+        <div style="height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font:700 15px 'Plus Jakarta Sans'"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><span style="width:16px;height:10px;border-radius:2px;background:#0E2A3B"></span><span style="width:24px;height:11px;border-radius:3px;border:1.5px solid #0E2A3B;box-sizing:border-box"></span></span></div>
+        <div style="padding:8px 20px 0;display:flex;align-items:center;justify-content:space-between;flex:none">
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font:500 14px 'Plus Jakarta Sans';color:#52666F">Edificio Mirador</span>
+            <span style="font:800 30px 'Bricolage Grotesque';letter-spacing:-.01em">Tu wallet</span>
+          </div>
+          <div aria-label="Perfil" style="width:44px;height:44px;border-radius:50%;background:#0B6A88 center/cover no-repeat;background-image:{{ photoBg }};color:#fff;display:flex;align-items:center;justify-content:center;font:700 15px 'Plus Jakarta Sans'">{{ initials }}</div>
+        </div>
+        <div style="padding:18px 20px 0;flex:none">
+          <div style="position:relative;height:228px;border-radius:30px;background:#0E2A3B;overflow:hidden">
+            {{ walletLiquid }}
+            <div style="position:relative;z-index:2;height:100%;box-sizing:border-box;padding:22px 24px;display:flex;flex-direction:column">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font:600 14px 'Plus Jakarta Sans';color:#3BD0E3">Saldo disponible</span>
+                <span style="font:700 11px 'Plus Jakarta Sans';letter-spacing:.1em;color:#fff;border:1.5px solid rgba(255,255,255,.35);padding:3px 8px;border-radius:999px">COP</span>
+              </div>
+              <span style="font:800 58px/1.05 'Bricolage Grotesque';color:#fff;letter-spacing:-.02em;margin-top:8px">{{ balanceTxt }}</span>
+              <span style="font:500 14px 'Plus Jakarta Sans';color:#C9E6EE;margin-top:4px">{{ reachTxt }}</span>
+              <div style="margin-top:auto;display:flex;justify-content:flex-end">
+                <button style="height:44px;padding:0 20px;border:none;border-radius:999px;background:#fff;color:#0E2A3B;font:700 15px 'Plus Jakarta Sans';display:flex;align-items:center;gap:8px;cursor:pointer"><span style="font-size:20px;line-height:1">+</span>Recargar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="padding:22px 20px 10px;flex:none">
+          <div style="display:flex;background:#E3EEF2;border-radius:999px;padding:4px;gap:4px">
+            <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="3">
+              <button onClick="{{ tb.on }}" style="flex:1;height:38px;border:none;border-radius:999px;background:{{ tb.bg }};color:{{ tb.fg }};box-shadow:{{ tb.sh }};font:700 14px 'Plus Jakarta Sans';cursor:pointer;transition:background .2s">{{ tb.label }}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="flex:1;overflow:auto;padding:4px 20px 12px;display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{ moves }}" as="mv" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;background:#fff;border:1px solid #D5E3E9;border-radius:18px">
+              <div style="width:46px;height:46px;border-radius:14px;background:{{ mv.tint }};display:flex;align-items:center;justify-content:center;flex:none">{{ mv.icon }}</div>
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+                <span style="font:700 15px 'Plus Jakarta Sans'">{{ mv.title }}</span>
+                <span style="font:500 13px 'Plus Jakarta Sans';color:#52666F">{{ mv.sub }}</span>
+              </div>
+              <span style="font:800 16px 'Plus Jakarta Sans';color:{{ mv.color }}">{{ mv.amtTxt }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="height:86px;flex:none;background:#fff;border-top:1px solid #D5E3E9;display:flex;align-items:flex-start;justify-content:space-around;padding-top:12px;box-sizing:border-box">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:5px;width:70px"><span style="width:20px;height:18px;border:2px solid #52666F;border-radius:5px;box-sizing:border-box"></span><span style="font:600 12px 'Plus Jakarta Sans';color:#52666F">Inicio</span></div>
+          <div style="width:60px;height:60px;border-radius:50%;background:#0B6A88;margin-top:-30px;display:grid;grid-template-columns:9px 9px;gap:4px;align-content:center;justify-content:center;box-shadow:0 0 0 6px #F2F8FA" aria-label="Escanear"><span style="width:9px;height:9px;background:#fff;border-radius:2px"></span><span style="width:9px;height:9px;background:#fff;border-radius:2px"></span><span style="width:9px;height:9px;background:#fff;border-radius:2px"></span><span style="width:9px;height:9px;border:2px solid #fff;border-radius:2px;box-sizing:border-box"></span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:5px;width:70px"><span style="width:22px;height:17px;background:#0B6A88;border-radius:5px"></span><span style="font:700 12px 'Plus Jakarta Sans';color:#0B6A88">Wallet</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 02 RECARGA -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <span style="font:700 14px 'Plus Jakarta Sans';color:#52666F">02 · Recargar</span>
+      <div data-screen-label="02 Recargar" style="width:390px;height:844px;border-radius:46px;background:#F2F8FA;overflow:hidden;position:relative;box-shadow:0 0 0 10px #0E2A3B,0 40px 70px -30px rgba(14,42,59,.5);display:flex;flex-direction:column">
+        <div style="height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font:700 15px 'Plus Jakarta Sans'"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><span style="width:16px;height:10px;border-radius:2px;background:#0E2A3B"></span><span style="width:24px;height:11px;border-radius:3px;border:1.5px solid #0E2A3B;box-sizing:border-box"></span></span></div>
+        <div style="padding:6px 20px 0;display:flex;align-items:center;gap:12px;flex:none">
+          <button aria-label="Volver" style="width:44px;height:44px;border-radius:50%;border:1px solid #D5E3E9;background:#fff;font:700 20px 'Plus Jakarta Sans';color:#0E2A3B;cursor:pointer">‹</button>
+          <span style="font:800 24px 'Bricolage Grotesque'">Recargar saldo</span>
+        </div>
+        <div style="padding:20px 20px 0;flex:none">
+          <div style="position:relative;height:200px;border-radius:30px;background:#0E2A3B;overflow:hidden">
+            {{ rcLiquid }}
+            <div style="position:relative;z-index:2;padding:20px 24px;display:flex;flex-direction:column;gap:4px">
+              <span style="font:600 14px 'Plus Jakarta Sans';color:#3BD0E3">Saldo después de recargar</span>
+              <span style="font:800 50px/1.05 'Bricolage Grotesque';color:#fff;letter-spacing:-.02em">{{ rcAfterTxt }}</span>
+              <span style="font:500 14px 'Plus Jakarta Sans';color:#C9E6EE">Hoy tienes {{ balanceTxt }}</span>
+            </div>
+          </div>
+        </div>
+        <div style="padding:26px 20px 0;display:flex;flex-direction:column;gap:14px;flex:none">
+          <span style="font:700 15px 'Plus Jakarta Sans'">¿Cuánto quieres recargar?</span>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <sc-for list="{{ chips }}" as="c" hint-placeholder-count="4">
+              <button onClick="{{ c.on }}" style="height:56px;border-radius:18px;border:2px solid {{ c.bc }};background:{{ c.bg }};color:{{ c.fg }};font:800 18px 'Plus Jakarta Sans';cursor:pointer;transition:all .2s">{{ c.label }}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ rcOther }}">
+            <label style="display:flex;align-items:center;gap:8px;height:58px;padding:0 18px;border-radius:18px;background:#fff;border:2px solid #0B6A88">
+              <span style="font:800 22px 'Plus Jakarta Sans';color:#52666F">$</span>
+              <input value="{{ rcCustom }}" onChange="{{ onCustom }}" inputmode="numeric" placeholder="Monto, mínimo 10.000" style="flex:1;border:none;outline:none;background:transparent;font:800 22px 'Plus Jakarta Sans';color:#0E2A3B;min-width:0">
+            </label>
+          </sc-if>
+        </div>
+        <div style="margin-top:auto;padding:0 20px 30px;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:18px;background:#EAF5F8">
+            <span style="width:14px;height:16px;border-radius:4px;background:#0B6A88;flex:none;margin-top:2px"></span>
+            <span style="font:500 13px/1.45 'Plus Jakarta Sans';color:#0A5570">Te llevaremos a la pasarela de pago para completar la recarga. Vuelves a la app automáticamente.</span>
+          </div>
+          <button onClick="{{ onContinue }}" style="height:56px;border:none;border-radius:999px;background:{{ rcBtnBg }};color:#fff;font:700 17px 'Plus Jakarta Sans';cursor:pointer">Continuar · {{ rcAmtTxt }}</button>
+        </div>
+        <sc-if value="{{ rcRedirect }}">
+          <div style="position:absolute;inset:0;background:rgba(14,42,59,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;z-index:5">
+            <div style="width:220px;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden">{{ barEl }}</div>
+            <span style="font:800 24px 'Bricolage Grotesque'">Abriendo pasarela de pago</span>
+            <span style="font:500 14px 'Plus Jakarta Sans';color:#C9E6EE">Recarga de {{ rcAmtTxt }}</span>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+
+    <!-- 03 PAGAR CICLO -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <span style="font:700 14px 'Plus Jakarta Sans';color:#52666F">03 · Elegir ciclo y pagar</span>
+      <div data-screen-label="03 Pagar ciclo" style="width:390px;height:844px;border-radius:46px;background:#F2F8FA;overflow:hidden;position:relative;box-shadow:0 0 0 10px #0E2A3B,0 40px 70px -30px rgba(14,42,59,.5);display:flex;flex-direction:column">
+        <div style="height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font:700 15px 'Plus Jakarta Sans'"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><span style="width:16px;height:10px;border-radius:2px;background:#0E2A3B"></span><span style="width:24px;height:11px;border-radius:3px;border:1.5px solid #0E2A3B;box-sizing:border-box"></span></span></div>
+        <div style="padding:6px 20px 0;display:flex;align-items:center;gap:12px;flex:none">
+          <button aria-label="Volver" style="width:44px;height:44px;border-radius:50%;border:1px solid #D5E3E9;background:#fff;font:700 20px 'Plus Jakarta Sans';color:#0E2A3B;cursor:pointer">‹</button>
+          <div style="display:flex;flex-direction:column">
+            <span style="font:800 20px 'Bricolage Grotesque'">Lavadora 2do piso</span>
+            <span style="font:600 12px 'Plus Jakarta Sans';color:#0B6240;display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:50%;background:#22B07D"></span>Conectada · LV-0427</span>
+          </div>
+        </div>
+        <div style="padding:16px 20px 0;flex:none">
+          <div style="display:flex;align-items:center;gap:16px;padding:14px 18px;border-radius:24px;background:#EAF5F8">
+            <div style="flex:none">{{ payMachine }}</div>
+            <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+              <span style="font:500 13px 'Plus Jakarta Sans';color:#52666F">Tu saldo</span>
+              <span style="font:800 30px/1 'Bricolage Grotesque'">{{ balanceTxt }}</span>
+              <a href="#" style="font:700 13px 'Plus Jakarta Sans'">Recargar</a>
+            </div>
+            <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#DCF5EA;color:#0B6240;font:700 12px 'Plus Jakarta Sans';align-self:flex-start"><span style="width:7px;height:7px;border-radius:50%;background:#22B07D"></span>Libre</span>
+          </div>
+        </div>
+        <span style="padding:20px 20px 10px;font:700 15px 'Plus Jakarta Sans';flex:none">Elige un ciclo</span>
+        <div style="flex:1;overflow:auto;padding:0 20px 12px;display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{ cycles }}" as="cy" hint-placeholder-count="5">
+            <button onClick="{{ cy.on }}" style="display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:20px;border:2px solid {{ cy.bc }};background:{{ cy.bg }};opacity:{{ cy.op }};cursor:{{ cy.cur }};text-align:left;transition:all .2s;color:#0E2A3B">
+              <span style="width:22px;height:22px;border-radius:50%;border:2px solid {{ cy.rc }};display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box"><span style="width:10px;height:10px;border-radius:50%;background:{{ cy.dot }}"></span></span>
+              <span style="flex:1;display:flex;flex-direction:column;gap:2px">
+                <span style="font:700 16px 'Plus Jakarta Sans'">{{ cy.name }}</span>
+                <span style="font:600 12px 'Plus Jakarta Sans';color:{{ cy.subc }}">{{ cy.sub }}</span>
+              </span>
+              <span style="font:800 17px 'Plus Jakarta Sans'">{{ cy.priceTxt }}</span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="flex:none;background:#fff;border-top:1px solid #D5E3E9;padding:14px 20px 28px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;justify-content:space-between;font:600 14px 'Plus Jakarta Sans';color:#52666F"><span>Saldo después del pago</span><span style="color:#0E2A3B;font-weight:800">{{ afterPayTxt }}</span></div>
+          <button onClick="{{ onPay }}" style="height:56px;border:none;border-radius:999px;background:{{ payBtnBg }};color:#fff;font:700 17px 'Plus Jakarta Sans';cursor:pointer">{{ payBtnTxt }}</button>
+        </div>
+        <sc-if value="{{ payBusy }}">
+          <div style="position:absolute;inset:0;background:#F2F8FA;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:40px;text-align:center">
+            {{ payStateMachine }}
+            <span style="font:800 28px 'Bricolage Grotesque';margin-top:12px">Procesando pago…</span>
+            <span style="font:500 15px 'Plus Jakarta Sans';color:#52666F">Descontando {{ selPriceTxt }} de tu wallet y encendiendo la máquina</span>
+            <div style="width:200px;height:6px;border-radius:3px;background:#D5E3E9;overflow:hidden">{{ barEl2 }}</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ payOk }}">
+          <div style="position:absolute;inset:0;background:#F2F8FA;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px;text-align:center">
+            {{ payStateMachine }}
+            <span style="font:800 32px 'Bricolage Grotesque';margin-top:18px">¡Ya está lavando!</span>
+            <span style="font:500 15px/1.5 'Plus Jakarta Sans';color:#52666F">{{ selName }} · termina a las 10:26</span>
+            <div style="display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:16px;background:#fff;border:1px solid #D5E3E9;font:600 14px 'Plus Jakarta Sans'">Nuevo saldo <span style="font-weight:800">{{ afterPayTxt }}</span></div>
+            <button style="margin-top:14px;width:100%;height:56px;border:none;border-radius:999px;background:#0B6A88;color:#fff;font:700 17px 'Plus Jakarta Sans';cursor:pointer">Ver ciclo en curso</button>
+            <button onClick="{{ onPayReset }}" style="border:none;background:none;font:700 14px 'Plus Jakarta Sans';color:#0B6A88;cursor:pointer;height:44px">Reiniciar demo</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ payErr }}">
+          <div style="position:absolute;inset:0;background:#F2F8FA;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px;text-align:center">
+            {{ payStateMachine }}
+            <span style="font:800 30px 'Bricolage Grotesque';margin-top:18px">{{ errTitle }}</span>
+            <span style="font:500 15px/1.5 'Plus Jakarta Sans';color:#52666F;text-wrap:pretty">{{ errBody }}</span>
+            <span style="font:600 13px 'Plus Jakarta Sans';color:#0B6240;background:#DCF5EA;padding:6px 12px;border-radius:999px">No se descontó nada de tu saldo</span>
+            <button onClick="{{ onPayReset }}" style="margin-top:14px;width:100%;height:56px;border:none;border-radius:999px;background:#0B6A88;color:#fff;font:700 17px 'Plus Jakarta Sans';cursor:pointer">{{ errCta }}</button>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+
+    <!-- 04 ESCANEAR -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <span style="font:700 14px 'Plus Jakarta Sans';color:#52666F">04 · Escanear QR</span>
+      <div data-screen-label="04 Escanear" style="width:390px;height:844px;border-radius:46px;background:#0E2A3B;overflow:hidden;position:relative;box-shadow:0 0 0 10px #0E2A3B,0 40px 70px -30px rgba(14,42,59,.5);display:flex;flex-direction:column;color:#fff">
+        <div style="height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font:700 15px 'Plus Jakarta Sans';color:#fff"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><span style="width:16px;height:10px;border-radius:2px;background:#fff"></span><span style="width:24px;height:11px;border-radius:3px;border:1.5px solid #fff;box-sizing:border-box"></span></span></div>
+        <div style="padding:6px 20px 0;display:flex;align-items:center;gap:12px">
+          <button aria-label="Cerrar" style="width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:transparent;font:700 18px 'Plus Jakarta Sans';color:#fff;cursor:pointer">✕</button>
+          <span style="font:800 22px 'Bricolage Grotesque'">Escanear máquina</span>
+        </div>
+        <div style="margin:34px auto 0;width:280px;height:300px;position:relative;display:flex;align-items:center;justify-content:center">
+          <span style="position:absolute;top:0;left:0;width:44px;height:44px;border-top:4px solid #3BD0E3;border-left:4px solid #3BD0E3;border-radius:16px 0 0 0"></span>
+          <span style="position:absolute;top:0;right:0;width:44px;height:44px;border-top:4px solid #3BD0E3;border-right:4px solid #3BD0E3;border-radius:0 16px 0 0"></span>
+          <span style="position:absolute;bottom:0;left:0;width:44px;height:44px;border-bottom:4px solid #3BD0E3;border-left:4px solid #3BD0E3;border-radius:0 0 0 16px"></span>
+          <span style="position:absolute;bottom:0;right:0;width:44px;height:44px;border-bottom:4px solid #3BD0E3;border-right:4px solid #3BD0E3;border-radius:0 0 16px 0"></span>
+          {{ scanMachine }}
+        </div>
+        <span style="margin-top:28px;text-align:center;font:600 15px 'Plus Jakarta Sans';color:#C9E6EE">Apunta al código QR de la máquina</span>
+        <div style="margin-top:auto;padding:0 20px 30px;display:flex;flex-direction:column;gap:12px">
+          <span style="font:600 13px 'Plus Jakarta Sans';color:#8FB3C2;text-align:center">¿No lee el código? Escríbelo</span>
+          <div style="display:flex;gap:10px">
+            <input value="{{ code }}" onChange="{{ onCode }}" placeholder="LV-0000" maxlength="7" style="flex:1;min-width:0;height:54px;border-radius:18px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font:700 18px 'Plus Jakarta Sans';letter-spacing:.08em;padding:0 18px;outline:none">
+            <button onClick="{{ onFound }}" style="height:54px;padding:0 22px;border:none;border-radius:999px;background:#1FB6C9;color:#0E2A3B;font:700 16px 'Plus Jakarta Sans';cursor:pointer">Buscar</button>
+          </div>
+        </div>
+        <sc-if value="{{ found }}">
+          <div style="position:absolute;left:0;right:0;bottom:0;z-index:5;background:#F2F8FA;color:#0E2A3B;border-radius:30px 30px 0 0;padding:14px 20px 30px;display:flex;flex-direction:column;gap:16px;animation:pop .35s ease-out both">
+            <span style="width:40px;height:5px;border-radius:3px;background:#D5E3E9;align-self:center"></span>
+            <div style="display:flex;align-items:center;gap:16px;padding:14px 18px;border-radius:24px;background:#EAF5F8">
+              {{ foundMachine }}
+              <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+                <span style="font:800 20px 'Bricolage Grotesque'">Lavadora 2do piso</span>
+                <span style="font:500 13px 'Plus Jakarta Sans';color:#52666F">LV-0427 · Edificio Mirador</span>
+                <span style="display:inline-flex;align-self:flex-start;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#DCF5EA;color:#0B6240;font:700 12px 'Plus Jakarta Sans'"><span style="width:7px;height:7px;border-radius:50%;background:#22B07D"></span>Libre</span>
+              </div>
+            </div>
+            <button style="height:56px;border:none;border-radius:999px;background:#0B6A88;color:#fff;font:700 17px 'Plus Jakarta Sans';cursor:pointer">Elegir ciclo</button>
+            <button onClick="{{ onRescan }}" style="height:44px;border:none;background:none;font:700 14px 'Plus Jakarta Sans';color:#0B6A88;cursor:pointer">Escanear otra</button>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+
+    <!-- 05 PERFIL -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <span style="font:700 14px 'Plus Jakarta Sans';color:#52666F">05 · Perfil</span>
+      <div data-screen-label="05 Perfil" style="width:390px;height:844px;border-radius:46px;background:#F2F8FA;overflow:hidden;position:relative;box-shadow:0 0 0 10px #0E2A3B,0 40px 70px -30px rgba(14,42,59,.5);display:flex;flex-direction:column">
+        <div style="height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font:700 15px 'Plus Jakarta Sans';color:#0E2A3B"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><span style="width:16px;height:10px;border-radius:2px;background:#0E2A3B"></span><span style="width:24px;height:11px;border-radius:3px;border:1.5px solid #0E2A3B;box-sizing:border-box"></span></span></div>
+        <div style="padding:6px 20px 0;display:flex;align-items:center;gap:12px;flex:none">
+          <button aria-label="Volver" style="width:44px;height:44px;border-radius:50%;border:1px solid #D5E3E9;background:#fff;font:700 20px 'Plus Jakarta Sans';color:#0E2A3B;cursor:pointer">‹</button>
+          <span style="font:800 24px 'Bricolage Grotesque'">Mi perfil</span>
+        </div>
+        <div style="flex:1;overflow:auto;padding:18px 20px 12px;display:flex;flex-direction:column;gap:18px">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+            <label style="position:relative;width:104px;height:104px;border-radius:50%;cursor:pointer">
+              <span style="position:absolute;inset:0;border-radius:50%;background:#0B6A88 center/cover no-repeat;background-image:{{ photoBg }};display:flex;align-items:center;justify-content:center;color:#fff;font:800 34px 'Bricolage Grotesque';box-shadow:0 0 0 4px #fff,0 0 0 6px #D5E3E9">{{ initials }}</span>
+              <span style="position:absolute;right:-2px;bottom:-2px;width:36px;height:36px;border-radius:50%;background:#0E2A3B;border:3px solid #F2F8FA;display:flex;align-items:center;justify-content:center"><span style="width:14px;height:11px;border:2px solid #fff;border-radius:3px;box-sizing:border-box"></span></span>
+              <input type="file" accept="image/*" onChange="{{ onPhoto }}" style="display:none">
+            </label>
+            <span style="font:600 13px 'Plus Jakarta Sans';color:#0B6A88">Cambiar foto</span>
+          </div>
+          <div style="display:flex;flex-direction:column;border-radius:22px;background:#fff;border:1px solid #D5E3E9;padding:4px 18px">
+            <sc-for list="{{ fields }}" as="fd" hint-placeholder-count="4">
+              <label style="display:flex;flex-direction:column;gap:2px;padding:12px 0;border-bottom:{{ fd.bb }}">
+                <span style="font:600 12px 'Plus Jakarta Sans';color:#52666F">{{ fd.label }}</span>
+                <input value="{{ fd.value }}" onChange="{{ fd.on }}" type="{{ fd.type }}" style="border:none;outline:none;background:transparent;font:700 16px 'Plus Jakarta Sans';color:#0E2A3B;padding:0">
+              </label>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;border-radius:22px;background:#fff;border:1px solid #D5E3E9;padding:4px 18px">
+            <sc-for list="{{ toggles }}" as="tg" hint-placeholder-count="2">
+              <button onClick="{{ tg.on }}" style="display:flex;align-items:center;gap:12px;padding:14px 0;border:none;border-bottom:{{ tg.bb }};background:none;text-align:left;cursor:pointer;color:#0E2A3B">
+                <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font:700 15px 'Plus Jakarta Sans'">{{ tg.label }}</span><span style="font:500 12px 'Plus Jakarta Sans';color:#52666F">{{ tg.sub }}</span></span>
+                <span style="width:48px;height:28px;border-radius:999px;background:{{ tg.track }};position:relative;flex:none;transition:background .2s"><span style="position:absolute;top:3px;left:{{ tg.knob }};width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .2s"></span></span>
+              </button>
+            </sc-for>
+          </div>
+          <button style="height:48px;border:none;background:none;font:700 15px 'Plus Jakarta Sans';color:#B42318;cursor:pointer">Cerrar sesión</button>
+        </div>
+        <div style="flex:none;padding:12px 20px 28px;background:#fff;border-top:1px solid #D5E3E9">
+          <button onClick="{{ onSave }}" style="width:100%;height:56px;border:none;border-radius:999px;background:{{ saveBg }};color:#fff;font:700 17px 'Plus Jakarta Sans';cursor:pointer;transition:background .2s">{{ saveTxt }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 07 TERMINADO / PUERTA -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <span style="font:700 14px 'Plus Jakarta Sans';color:#52666F">06 · Ciclo terminado → puerta abierta</span>
+      <div data-screen-label="06 Ciclo terminado" style="width:390px;height:844px;border-radius:46px;background:{{ doneBg }};overflow:hidden;position:relative;box-shadow:0 0 0 10px #0E2A3B,0 40px 70px -30px rgba(14,42,59,.5);display:flex;flex-direction:column;transition:background .6s">
+        <div style="height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font:700 15px 'Plus Jakarta Sans'"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><span style="width:16px;height:10px;border-radius:2px;background:#0E2A3B"></span><span style="width:24px;height:11px;border-radius:3px;border:1.5px solid #0E2A3B;box-sizing:border-box"></span></span></div>
+        <div style="padding:6px 14px 0">
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;background:#0E2A3B;color:#fff;box-shadow:0 14px 30px -14px rgba(14,42,59,.6);animation:drop .7s cubic-bezier(.2,.9,.3,1.2) both">
+            <div style="width:42px;height:42px;border-radius:12px;background:#163B50;display:flex;align-items:center;justify-content:center;flex:none">{{ notifIcon }}</div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+              <span style="font:700 14px 'Plus Jakarta Sans'">Tu ropa está lista</span>
+              <span style="font:500 13px 'Plus Jakarta Sans';color:#C9E6EE">Lavadora 2do piso terminó el ciclo</span>
+            </div>
+            <span style="font:500 12px 'Plus Jakarta Sans';color:#8FB3C2;align-self:flex-start">ahora</span>
+          </div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 32px;text-align:center">
+          <div style="height:250px;display:flex;align-items:center">{{ doneMachine }}</div>
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:{{ donePill.bg }};color:{{ donePill.fg }};font:700 13px 'Plus Jakarta Sans';margin-top:20px"><span style="width:7px;height:7px;border-radius:50%;background:{{ donePill.dot }}"></span>{{ donePill.label }}</span>
+          <span style="font:800 32px/1.1 'Bricolage Grotesque'">{{ doneTitle }}</span>
+          <span style="font:500 15px/1.5 'Plus Jakarta Sans';color:#52666F;text-wrap:pretty">{{ doneBody }}</span>
+        </div>
+        <div style="padding:0 20px 30px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:center;gap:8px;font:600 13px 'Plus Jakarta Sans';color:#52666F"><span>Ciclo normal</span><span>·</span><span>45 min</span><span>·</span><span>$9.000</span></div>
+          <button onClick="{{ onDoneNext }}" style="height:56px;border:none;border-radius:999px;background:#0B6A88;color:#fff;font:700 17px 'Plus Jakarta Sans';cursor:pointer">{{ doneCta }}</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section data-screen-label="Panel admin" style="display:flex;flex-direction:column;gap:28px">
+  <div style="display:flex;align-items:baseline;gap:16px">
+    <h2 style="margin:0;font:800 34px 'Bricolage Grotesque'">Panel admin · recarga manual</h2>
+    <span style="font:500 15px 'Plus Jakarta Sans';color:#52666F">Marca separada (violeta/cian). Busca, selecciona y ajusta saldo con motivo.</span>
+  </div>
+  <div data-screen-label="Admin usuarios" style="width:1320px;height:840px;border-radius:20px;background:#120E24;overflow:hidden;position:relative;display:flex;color:#ECE9FF;box-shadow:0 40px 80px -30px rgba(18,14,36,.6)">
+    <aside style="width:232px;flex:none;background:#0C0919;border-right:1px solid #251F45;padding:26px 16px;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;align-items:center;gap:10px;padding:0 10px 26px">
+        <span style="width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#8B6CFF,#3DE0F0)"></span>
+        <span style="font:800 18px 'Plus Jakarta Sans';letter-spacing:-.01em">nebula</span>
+        <span style="font:600 11px 'Plus Jakarta Sans';color:#A39DC4;border:1px solid #2C2550;padding:2px 6px;border-radius:6px">admin</span>
+      </div>
+      <span style="padding:10px 12px;border-radius:10px;font:600 14px 'Plus Jakarta Sans';color:#A39DC4">Resumen</span>
+      <span style="padding:10px 12px;border-radius:10px;font:600 14px 'Plus Jakarta Sans';color:#A39DC4">Máquinas</span>
+      <span style="padding:10px 12px;border-radius:10px;font:600 14px 'Plus Jakarta Sans';color:#A39DC4">Ciclos y precios</span>
+      <span style="padding:10px 12px;border-radius:10px;font:700 14px 'Plus Jakarta Sans';color:#ECE9FF">Mi empresa</span>
+      <span style="margin-left:12px;padding:9px 12px;border-radius:10px;font:700 14px 'Plus Jakarta Sans';color:#fff;background:#231C44;border-left:3px solid #8B6CFF">Usuarios</span>
+      <span style="margin-left:12px;padding:9px 12px;border-radius:10px;font:600 14px 'Plus Jakarta Sans';color:#A39DC4">Sedes</span>
+      <div style="margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:#171230">
+        <span style="width:34px;height:34px;border-radius:50%;background:#2C2550;display:flex;align-items:center;justify-content:center;font:700 13px 'Plus Jakarta Sans'">JL</span>
+        <span style="display:flex;flex-direction:column"><span style="font:700 13px 'Plus Jakarta Sans'">Jonathan L.</span><span style="font:500 12px 'Plus Jakarta Sans';color:#A39DC4">Administrador</span></span>
+      </div>
+    </aside>
+    <main style="flex:1;display:flex;flex-direction:column;padding:28px 32px;gap:22px;min-width:0">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <span style="font:600 13px 'Plus Jakarta Sans';color:#A39DC4">Mi empresa / Usuarios</span>
+        <span style="font:800 30px 'Plus Jakarta Sans';letter-spacing:-.02em">Usuarios</span>
+      </div>
+      <div style="flex:1;display:grid;grid-template-columns:400px 1fr;gap:22px;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+          <label style="display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:14px;background:#1B1633;border:1px solid #2C2550">
+            <span style="width:14px;height:14px;border:2px solid #A39DC4;border-radius:50%;box-sizing:border-box;flex:none"></span>
+            <input value="{{ q }}" onChange="{{ onQ }}" placeholder="Buscar por nombre o email" style="flex:1;border:none;outline:none;background:transparent;color:#ECE9FF;font:500 15px 'Plus Jakarta Sans';min-width:0">
+          </label>
+          <span style="font:600 12px 'Plus Jakarta Sans';color:#A39DC4;padding:4px 4px 0">{{ resultsTxt }}</span>
+          <div style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px">
+            <sc-for list="{{ users }}" as="u" hint-placeholder-count="5">
+              <button onClick="{{ u.on }}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid {{ u.bc }};background:{{ u.bg }};color:#ECE9FF;text-align:left;cursor:pointer">
+                <span style="width:38px;height:38px;border-radius:50%;background:#2C2550;display:flex;align-items:center;justify-content:center;font:700 13px 'Plus Jakarta Sans';flex:none">{{ u.ini }}</span>
+                <span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0">
+                  <span style="font:700 14px 'Plus Jakarta Sans'">{{ u.name }}</span>
+                  <span style="font:500 12px 'Plus Jakarta Sans';color:#A39DC4">{{ u.email }}</span>
+                </span>
+                <span style="font:800 15px 'Plus Jakarta Sans';color:{{ u.balColor }}">{{ u.balTxt }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:18px;min-height:0;border-radius:20px;background:#1B1633;border:1px solid #2C2550;padding:26px 28px">
+          <div style="display:flex;align-items:center;gap:16px">
+            <span style="width:56px;height:56px;border-radius:50%;background:#2C2550;display:flex;align-items:center;justify-content:center;font:800 18px 'Plus Jakarta Sans'">{{ cur.ini }}</span>
+            <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+              <span style="font:800 22px 'Plus Jakarta Sans'">{{ cur.name }}</span>
+              <span style="font:500 14px 'Plus Jakarta Sans';color:#A39DC4">{{ cur.email }} · Edificio Mirador</span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;padding:22px 24px;border-radius:18px;background:#120E24;border:1px solid #2C2550">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span style="font:600 13px 'Plus Jakarta Sans';color:#3DE0F0">Saldo actual</span>
+              <span style="font:800 52px/1 'Plus Jakarta Sans';letter-spacing:-.03em">{{ cur.balTxt }}</span>
+            </div>
+            <button onClick="{{ openModal }}" style="height:46px;padding:0 22px;border:none;border-radius:12px;background:#8B6CFF;color:#fff;font:700 15px 'Plus Jakarta Sans';cursor:pointer">Ajustar saldo</button>
+          </div>
+          <span style="font:700 15px 'Plus Jakarta Sans'">Movimientos</span>
+          <div style="flex:1;overflow:auto;display:flex;flex-direction:column">
+            <div style="display:grid;grid-template-columns:130px 1fr 110px;gap:12px;padding:0 4px 10px;font:600 12px 'Plus Jakarta Sans';color:#A39DC4;border-bottom:1px solid #2C2550"><span>Fecha</span><span>Concepto</span><span style="text-align:right">Monto</span></div>
+            <sc-for list="{{ cur.moves }}" as="m" hint-placeholder-count="5">
+              <div style="display:grid;grid-template-columns:130px 1fr 110px;gap:12px;padding:12px 4px;border-bottom:1px solid #231D42;align-items:center;background:{{ m.hl }}">
+                <span style="font:500 13px 'Plus Jakarta Sans';color:#A39DC4">{{ m.date }}</span>
+                <span style="display:flex;flex-direction:column;gap:2px"><span style="font:700 14px 'Plus Jakarta Sans';display:flex;align-items:center;gap:8px">{{ m.concept }}<sc-if value="{{ m.manual }}"><span style="font:700 10px 'Plus Jakarta Sans';letter-spacing:.06em;text-transform:uppercase;color:#120E24;background:#3DE0F0;padding:2px 6px;border-radius:5px">Manual</span></sc-if></span><span style="font:500 12px 'Plus Jakarta Sans';color:#A39DC4">{{ m.detail }}</span></span>
+                <span style="font:800 14px 'Plus Jakarta Sans';text-align:right;color:{{ m.color }}">{{ m.amtTxt }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </main>
+    <sc-if value="{{ modal }}">
+      <div style="position:absolute;inset:0;background:rgba(8,6,20,.72);display:flex;align-items:center;justify-content:center;z-index:10">
+        <div style="width:480px;border-radius:22px;background:#1B1633;border:1px solid #3A3168;padding:28px;display:flex;flex-direction:column;gap:18px;box-shadow:0 40px 80px -20px rgba(0,0,0,.6);animation:pop .3s ease-out both">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <span style="font:800 22px 'Plus Jakarta Sans'">Ajustar saldo</span>
+            <span style="font:500 14px 'Plus Jakarta Sans';color:#A39DC4">{{ cur.name }} · saldo actual {{ cur.balTxt }}</span>
+          </div>
+          <div style="display:flex;background:#120E24;border-radius:12px;padding:4px;gap:4px">
+            <button onClick="{{ signPlus }}" style="flex:1;height:40px;border:none;border-radius:9px;background:{{ plusBg }};color:{{ plusFg }};font:700 14px 'Plus Jakarta Sans';cursor:pointer">+ Sumar</button>
+            <button onClick="{{ signMinus }}" style="flex:1;height:40px;border:none;border-radius:9px;background:{{ minusBg }};color:{{ minusFg }};font:700 14px 'Plus Jakarta Sans';cursor:pointer">− Descontar</button>
+          </div>
+          <label style="display:flex;flex-direction:column;gap:6px">
+            <span style="font:600 13px 'Plus Jakarta Sans';color:#A39DC4">Monto</span>
+            <span style="display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-radius:12px;background:#120E24;border:1px solid #3A3168">
+              <span style="font:800 20px 'Plus Jakarta Sans';color:#A39DC4">{{ signChar }}$</span>
+              <input value="{{ adjAmt }}" onChange="{{ onAdjAmt }}" inputmode="numeric" placeholder="0" style="flex:1;border:none;outline:none;background:transparent;color:#ECE9FF;font:800 20px 'Plus Jakarta Sans';min-width:0">
+            </span>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:6px">
+            <span style="font:600 13px 'Plus Jakarta Sans';color:#A39DC4;display:flex;justify-content:space-between"><span>Motivo</span><span style="color:#3DE0F0">Obligatorio</span></span>
+            <textarea value="{{ adjReason }}" onChange="{{ onAdjReason }}" rows="3" placeholder="Compensación — ciclo interrumpido por corte de luz, sesión #1234" style="resize:none;border-radius:12px;background:#120E24;border:1px solid #3A3168;color:#ECE9FF;font:500 14px/1.5 'Plus Jakarta Sans';padding:12px 14px;outline:none"></textarea>
+          </label>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:12px;background:#120E24;font:600 14px 'Plus Jakarta Sans';color:#A39DC4"><span>Nuevo saldo</span><span style="font:800 20px 'Plus Jakarta Sans';color:#ECE9FF">{{ newBalTxt }}</span></div>
+          <div style="display:flex;justify-content:flex-end;gap:10px">
+            <button onClick="{{ closeModal }}" style="height:44px;padding:0 18px;border-radius:11px;border:1px solid #3A3168;background:transparent;color:#ECE9FF;font:700 14px 'Plus Jakarta Sans';cursor:pointer">Cancelar</button>
+            <button onClick="{{ confirmAdj }}" style="height:44px;padding:0 18px;border-radius:11px;border:none;background:{{ confBg }};color:{{ confFg }};font:700 14px 'Plus Jakarta Sans';cursor:{{ confCur }}">Confirmar ajuste</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ toast }}">
+      <div style="position:absolute;right:28px;bottom:28px;z-index:11;display:flex;align-items:center;gap:10px;padding:14px 18px;border-radius:14px;background:#ECE9FF;color:#120E24;font:700 14px 'Plus Jakarta Sans';animation:pop .3s ease-out both"><span style="width:8px;height:8px;border-radius:50%;background:#22B07D"></span>Saldo ajustado y registrado en el historial</div>
+    </sc-if>
+  </div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;saldo&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:18500,&quot;min&quot;:0,&quot;max&quot;:200000,&quot;step&quot;:500,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Demo&quot;},&quot;payOutcome&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;exito&quot;,&quot;maquina_tomada&quot;,&quot;saldo_cambio&quot;],&quot;default&quot;:&quot;exito&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Demo&quot;},&quot;reducedMotion&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Accesibilidad&quot;}}">
+const fmt = n => '$' + Math.round(Math.abs(n)).toLocaleString('es-CO');
+const BASE = {body:'#fff',panel:'#D4ECF2',ring:'#BFE3EB',glass:'#EAF7FA',c1:'#1FB6C9',c2:'#0F6E8C',c3:'#8FDDE8',led:'#22B07D',line:'#0E2A3B',dial:'#0E2A3B'};
+const DRY = {panel:'#FFE0D4',ring:'#FFD3C2',glass:'#FFF3EC',c1:'#FF7A59',c2:'#F2B134',c3:'#FFB59E'};
+const OFF = {body:'#EEF2F4',panel:'#DEE5E9',ring:'#CCD6DC',glass:'#E4EAEE',c1:'#B7C3CA',c2:'#9EACB5',c3:'#CAD4DA',led:'#9EACB5',line:'#6C7B85',dial:'#6C7B85'};
+const PILL = {
+  green:{bg:'#DCF5EA',fg:'#0B6240',dot:'#22B07D'}, aqua:{bg:'#DDF1F6',fg:'#0A5570',dot:'#1FB6C9'},
+  coral:{bg:'#FFE7DD',fg:'#8A3416',dot:'#FF7A59'}, gray:{bg:'#E6ECEF',fg:'#46565F',dot:'#7D8B95'},
+  red:{bg:'#FDE3E1',fg:'#B42318',dot:'#D92D20'}, amber:{bg:'#FFF1CC',fg:'#5E4200',dot:'#F2B134'}
+};
+const STATES = [
+  {st:'free',l:'Libre',ld:'Libre',p:'green',a:'float · LED fijo',ad:'float · LED fijo'},
+  {st:'busy',l:'En uso',ld:'Secando',p:'aqua',a:'shake · spin · agua · burbujas',ad:'shake · spin · calor · vapor'},
+  {st:'finishing',l:'Terminando',ld:'Terminando',p:'coral',a:'spin rápido · LED blink',ad:'spin rápido · 3 vapores'},
+  {st:'done',l:'Lista',ld:'Lista',p:'green',a:'brillo · destellos · float',ad:'brillo · destellos · float',n:1},
+  {st:'door',l:'Puerta abierta',ld:'Puerta abierta',p:'amber',a:'puerta oscila · LED ámbar',ad:'puerta oscila · LED ámbar',n:1},
+  {st:'registering',l:'Registrando',ld:'Registrando',p:'aqua',a:'ondas · escaneo · pulse',ad:'ondas · escaneo · pulse'},
+  {st:'registered',l:'Registrada',ld:'Registrada',p:'green',a:'ondas verdes · check',ad:'ondas verdes · check'},
+  {st:'offline',l:'Sin conexión',ld:'Sin conexión',p:'gray',a:'borde punteado · blink',ad:'borde punteado · blink'},
+  {st:'fault',l:'Con falla',ld:'Con falla',p:'red',a:'shake · LED + badge blink',ad:'shake · LED + badge blink'}
+];
+const MOVES = [
+  {t:'wash',title:'Lavadora 2do piso',sub:'Ciclo normal · Hoy, 8:40',amt:-9000},
+  {t:'topup',title:'Recarga · PSE',sub:'Hoy, 8:12',amt:50000},
+  {t:'dry',title:'Secadora B',sub:'Secado medio · Ayer, 19:05',amt:-7500},
+  {t:'wash',title:'Lavadora 1',sub:'Rápido · Ayer, 18:20',amt:-6000},
+  {t:'topup',title:'Recarga · Tarjeta',sub:'2 dic, 10:31',amt:20000},
+  {t:'dry',title:'Secadora B',sub:'Secado largo · 1 dic, 21:10',amt:-9000},
+  {t:'wash',title:'Lavadora 2do piso',sub:'Ciclo largo · 1 dic, 20:02',amt:-14000}
+];
+const CYCLES = [
+  {id:'rapido',name:'Rápido',dur:'30 min',temp:'Fría',price:6000},
+  {id:'normal',name:'Ciclo normal',dur:'45 min',temp:'30°',price:9000},
+  {id:'largo',name:'Ciclo largo',dur:'60 min',temp:'40°',price:14000},
+  {id:'intenso',name:'Intenso',dur:'75 min',temp:'60°',price:22000},
+  {id:'edredon',name:'Edredones',dur:'90 min',temp:'40°',price:26000}
+];
+const USERS = [
+  {id:'va',name:'Valentina Arango',email:'valentina.arango@mail.com'},
+  {id:'jr',name:'Julián Restrepo',email:'julian.r@mail.com',bal:4000},
+  {id:'co',name:'Camila Ortiz',email:'camila.ortiz@mail.com',bal:62000},
+  {id:'mg',name:'Mateo Gómez',email:'mgomez@mail.com',bal:0},
+  {id:'sl',name:'Sara López',email:'sara.lopez@mail.com',bal:27500}
+];
+
+function machine(kind, st, w, rm, key) {
+  const h = React.createElement;
+  const p = Object.assign({}, BASE, kind === 'dry' ? DRY : {}, st === 'offline' ? OFF : {});
+  const A = (n, d, t, del, o) => rm ? {} : ({animation: `${n} ${d}s ${t || 'linear'} ${del || 0}s infinite`, transformBox: 'fill-box', transformOrigin: o || 'center'});
+  const busy = st === 'busy', fin = st === 'finishing', reg = st === 'registering', done = st === 'done', door = st === 'door', fault = st === 'fault', off = st === 'offline', icon = st === 'icon';
+  const mainA = (busy || fin || fault) ? A('shake', .18) : (['free','registered','done','door'].includes(st) ? A('float', 3, 'ease-in-out') : {});
+  let led = p.led, ledA = {};
+  if (busy || reg) { ledA = A('pulse', 1.6, 'ease-in-out'); if (reg) led = '#1FB6C9'; }
+  if (fin) { led = '#FF7A59'; ledA = A('blink', 1.4); }
+  if (fault) { led = '#D92D20'; ledA = A('blink', 1.4); }
+  if (door) { led = '#F2B134'; ledA = A('blink', 1.4); }
+  const cid = 'clip-' + key;
+  const out = [];
+  if (reg || st === 'registered') {
+    const rc = reg ? '#1FB6C9' : '#22B07D';
+    out.push(h('circle', {key:'r1', cx:50, cy:60, r:56, fill:'none', stroke:rc, strokeWidth:2, style:A('ripple', 2.4, 'ease-out')}));
+    out.push(h('circle', {key:'r2', cx:50, cy:60, r:56, fill:'none', stroke:rc, strokeWidth:2, style:A('ripple', 2.4, 'ease-out', 1.2)}));
+  }
+  const spinA = busy ? A('spin', 2.4) : fin ? A('spin', 1.1) : {};
+  const drum = h('g', {key:'drum', style:spinA}, [
+    h('circle', {key:'i', cx:50, cy:75, r:22, fill:'transparent'}),
+    h('circle', {key:'a', cx:42, cy:70, r:7, fill:p.c1}),
+    h('circle', {key:'b', cx:58, cy:72, r:8, fill:p.c2}),
+    h('circle', {key:'c', cx:50, cy:86, r:5, fill:p.c3})
+  ]);
+  const g = [
+    h('rect', {key:'b', x:6, y:4, width:88, height:112, rx:14, fill:p.body, stroke:p.line, strokeWidth:2.5, strokeDasharray: off ? '5 4' : undefined}),
+    h('path', {key:'pn', d:'M6 18a14 14 0 0 1 14-14h60a14 14 0 0 1 14 14v12H6z', fill:p.panel, stroke:p.line, strokeWidth:2.5, strokeLinejoin:'round'}),
+    h('circle', {key:'kn', cx:23, cy:17, r:6, fill:'#fff', stroke:p.dial, strokeWidth:2}),
+    h('path', {key:'kn2', d:'M23 13v4', stroke:p.dial, strokeWidth:2, strokeLinecap:'round'}),
+    kind === 'dry'
+      ? h('path', {key:'ht', d:'M36 17q3.5-5 7 0t7 0t7 0', fill:'none', stroke:p.c1, strokeWidth:2.2, strokeLinecap:'round'})
+      : h('rect', {key:'sl', x:36, y:13, width:26, height:8, rx:4, fill:'#fff', stroke:p.line, strokeWidth:2}),
+    h('circle', {key:'led', cx:78, cy:17, r:3.5, fill:led, style:ledA}),
+    h('circle', {key:'ring', cx:50, cy:75, r:32, fill:p.ring, stroke:p.line, strokeWidth:2.5})
+  ];
+  if (door) {
+    g.push(h('circle', {key:'hole', cx:50, cy:75, r:25, fill:'#1B3A4B', stroke:p.line, strokeWidth:2}));
+    g.push(h('g', {key:'cl', opacity:.9}, [h('circle',{key:1,cx:44,cy:82,r:7,fill:p.c1}),h('circle',{key:2,cx:56,cy:84,r:6,fill:p.c2})]));
+    g.push(h('g', {key:'door', style:A('door', 3, 'ease-in-out', 0, 'right center')}, [
+      h('ellipse', {key:1, cx:8, cy:75, rx:10, ry:32, fill:p.ring, stroke:p.line, strokeWidth:2.5}),
+      h('ellipse', {key:2, cx:8, cy:75, rx:6, ry:24, fill:p.glass, stroke:p.line, strokeWidth:2})
+    ]));
+  } else {
+    const inner = [];
+    if (busy && kind === 'wash') inner.push(h('path', {key:'water', d:'M0 80q6.25-4 12.5 0t12.5 0t12.5 0t12.5 0t12.5 0t12.5 0t12.5 0t12.5 0t12.5 0t12.5 0V104H0z', fill:p.c1, opacity:.35, style: rm ? {} : {animation:'slosh 1.2s linear infinite'}}));
+    if ((busy || fin) && kind === 'dry') inner.push(h('circle', {key:'heat', cx:50, cy:75, r:25, fill:'#FF7A59', style:A('glow', 2, 'ease-in-out')}));
+    if (done) inner.push(h('circle', {key:'dg', cx:50, cy:75, r:25, fill:'#22B07D', style:A('glow', 2.4, 'ease-in-out')}));
+    inner.push(drum);
+    g.push(h('defs', {key:'defs'}, h('clipPath', {id:cid}, h('circle', {cx:50, cy:75, r:25}))));
+    g.push(h('circle', {key:'gl', cx:50, cy:75, r:25, fill:p.glass}));
+    g.push(h('g', {key:'in', clipPath:`url(#${cid})`}, inner));
+    g.push(h('circle', {key:'gls', cx:50, cy:75, r:25, fill:'none', stroke:p.line, strokeWidth:2}));
+    g.push(h('path', {key:'sh', d:'M34 66a18 18 0 0 1 10-11', fill:'none', stroke:'#fff', strokeWidth:2.5, strokeLinecap:'round'}));
+  }
+  out.push(h('g', {key:'main', style:mainA}, g));
+  if (busy && kind === 'wash') [[40,70,2.6,0],[58,76,2,.8],[50,84,1.8,1.5]].forEach(([x,y,r,d],i) =>
+    out.push(h('circle', {key:'bb'+i, cx:x, cy:y, r, fill:'#fff', stroke:p.c1, strokeWidth:1.2, style:A('rise', 2.4, 'ease-out', d)})));
+  if ((busy || fin) && kind === 'dry') {
+    const s = fin ? [[36,0,4,0],[52,-3,5,.85],[66,0,4,1.7]] : [[42,0,4.5,0],[60,-2,4,1.3]];
+    s.forEach(([x,y,r,d],i) => out.push(h('circle', {key:'st'+i, cx:x, cy:y, r, fill:p.c3, style:A('steam', 2.6, 'ease-out', d)})));
+  }
+  if (fin && kind === 'wash') [[38,-1,3.5,0],[60,-2,4,1.2]].forEach(([x,y,r,d],i) => out.push(h('circle', {key:'ws'+i, cx:x, cy:y, r, fill:p.c3, style:A('steam', 2.6, 'ease-out', d)})));
+  if (done) [[14,40,0],[90,52,.7],[82,112,1.4]].forEach(([x,y,d],i) => out.push(h('g', {key:'tw'+i, transform:`translate(${x} ${y})`},
+    h('path', {d:'M0 -5L1.4 -1.4 5 0 1.4 1.4 0 5 -1.4 1.4 -5 0 -1.4 -1.4z', fill:'#22B07D', style:A('twinkle', 2.1, 'ease-in-out', d)}))));
+  if (reg) out.push(h('rect', {key:'scan', x:8, y:8, width:84, height:3, rx:1.5, fill:'#1FB6C9', opacity:.85, style:A('sweep', 2.2, 'ease-in-out')}));
+  const wifi = [h('path',{key:'w1',d:'M-5.5 -1.5a8 8 0 0 1 11 0',stroke:'#fff',strokeWidth:2,fill:'none',strokeLinecap:'round'}),h('path',{key:'w2',d:'M-3 1.5a4 4 0 0 1 6 0',stroke:'#fff',strokeWidth:2,fill:'none',strokeLinecap:'round'}),h('circle',{key:'w3',cy:4.5,r:1.3,fill:'#fff'})];
+  const badge = (fill, kids, anim) => out.push(h('g', {key:'bd', transform:'translate(87 2)'}, h('g', {style:anim || {}}, [h('circle', {key:'c', r:11, fill, stroke:'#fff', strokeWidth:2.5})].concat(kids))));
+  const check = [h('path', {key:'ck', d:'M-4.5 0l3 3 6-6', stroke:'#fff', strokeWidth:2.5, fill:'none', strokeLinecap:'round', strokeLinejoin:'round'})];
+  if (['free','busy','finishing'].includes(st)) badge('#22B07D', wifi);
+  if (off) badge('#6C7B85', wifi.concat([h('path',{key:'x',d:'M-6 -6L6 6',stroke:'#fff',strokeWidth:2,strokeLinecap:'round'})]), A('blink', 1.4));
+  if (st === 'registered' || done) badge('#22B07D', check);
+  if (fault) badge('#D92D20', [h('text',{key:'t',y:4.5,textAnchor:'middle',fill:'#fff',style:{font:'800 14px Plus Jakarta Sans'}},'!')], A('blink', 1.4));
+  if (door) badge('#F2B134', [h('rect',{key:'d',x:-3.5,y:-5,width:7,height:10,rx:1.5,fill:'none',stroke:'#fff',strokeWidth:1.8}),h('circle',{key:'k',cx:1.5,cy:0,r:1,fill:'#fff'})]);
+  return h('svg', {key, viewBox:'0 -8 100 128', width:w, height:w * 1.28, 'aria-hidden':true, style:{overflow:'visible', display:'block'}}, out);
+}
+
+function liquid(level, key, rm) {
+  const h = React.createElement;
+  const wave = (op, dur, rev) => h('svg', {key:'w'+dur, viewBox:'0 0 800 20', preserveAspectRatio:'none', style:{position:'absolute', left:0, top:-19, width:'200%', height:20, opacity:op, animation: rm ? 'none' : `wave ${dur}s linear infinite${rev ? ' reverse' : ''}`}},
+    h('path', {d:'M0 10 Q50 0 100 10 T200 10 T300 10 T400 10 T500 10 T600 10 T700 10 T800 10 V20 H0z', fill:'#1FB6C9'}));
+  const bubbles = [10,27,44,62,80,91].map((l,i) => h('span', {key:'b'+i, style:{position:'absolute', bottom:8, left:l+'%', width:4+(i%3)*2, height:4+(i%3)*2, borderRadius:'50%', border:'1.5px solid rgba(255,255,255,.75)', animation: rm ? 'none' : `bub ${3.2+(i%3)*.8}s ease-in ${i*.6}s infinite`}}));
+  return h('div', {key, style:{position:'absolute', left:0, right:0, bottom:0, height:level+'%', transition:'height 1.4s cubic-bezier(.2,.8,.2,1)', zIndex:1}}, [
+    wave(.45, 9, true), wave(1, 6),
+    h('div', {key:'f', style:{position:'absolute', inset:0, background:'linear-gradient(#1FB6C9,#0B6A88)'}}),
+    ...bubbles
+  ]);
+}
+const lvl = b => 14 + 44 * Math.min(1, Math.max(0, b) / 100000);
+
+class Component extends DCLogic {
+  state = {
+    tab:'todo', rcAmt:50000, rcOther:false, rcCustom:'', rcRedirect:false,
+    sel:'normal', pay:'idle', doneStage:0, code:'', found:false, photo:null, dirty:false, saved:false,
+    prof:{name:'Valentina Arango', email:'valentina.arango@mail.com', phone:'300 555 0142', unit:'Torre 2 · Apto 704'}, prefs:{notif:true, receipts:false},
+    q:'', au:'va', modal:false, sign:1, adjAmt:'', adjReason:'', toast:false, admin:null, lastAdj:null
+  };
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); clearTimeout(this.t3); clearTimeout(this.t4); }
+  adminData(bal) {
+    if (this.state.admin) return this.state.admin;
+    const d = {};
+    USERS.forEach(u => {
+      d[u.id] = {bal: u.id === 'va' ? bal : u.bal, moves: u.id === 'va'
+        ? MOVES.map(m => ({date: m.sub.split(' · ').pop(), concept: m.t === 'topup' ? m.title : (m.t === 'wash' ? 'Lavado' : 'Secado'), detail: m.t === 'topup' ? 'Pasarela de pago' : m.title + ' · ' + m.sub.split(' · ')[0], amt: m.amt}))
+        : [{date:'Ayer, 17:40', concept:'Lavado', detail:'Lavadora 1 · Ciclo normal', amt:-9000}, {date:'1 dic, 09:12', concept:'Recarga · PSE', detail:'Pasarela de pago', amt:20000}, {date:'28 nov, 20:30', concept:'Secado', detail:'Secadora B · Secado medio', amt:-7500}]};
+    });
+    return d;
+  }
+  renderVals() {
+    const S = this.state, rm = !!this.props.reducedMotion;
+    const bal = this.props.saldo ?? 18500;
+    const outcome = this.props.payOutcome ?? 'exito';
+    const mk = (k, st, row) => {
+      const s = STATES.find(x => x.st === st), pill = PILL[s.p];
+      return {svg: machine(k, st, 92, rm, 'g'+k+st), label: k === 'dry' ? s.ld : s.l, anim: k === 'dry' ? s.ad : s.a, isNew: !!s.n,
+        bg: st === 'offline' ? '#E8EEF1' : st === 'fault' ? '#FDECEA' : k === 'dry' ? '#FFF1EA' : '#EAF5F8', pbg: pill.bg, pfg: pill.fg, pdot: pill.dot};
+    };
+    // wallet
+    const tabsDef = [['todo','Todo'],['recargas','Recargas'],['usos','Usos']];
+    const tabs = tabsDef.map(([id,l]) => ({label:l, bg: S.tab === id ? '#fff' : 'transparent', fg: S.tab === id ? '#0E2A3B' : '#52666F', sh: S.tab === id ? '0 2px 8px rgba(14,42,59,.12)' : 'none', on: () => this.setState({tab:id})}));
+    const moves = MOVES.filter(m => S.tab === 'todo' || (S.tab === 'recargas' ? m.t === 'topup' : m.t !== 'topup')).map((m,i) => ({
+      ...m, tint: m.t === 'topup' ? '#DCF5EA' : m.t === 'wash' ? '#EAF5F8' : '#FFF1EA',
+      icon: m.t === 'topup' ? React.createElement('span', {style:{font:"800 24px 'Plus Jakarta Sans'", color:'#0B6240', lineHeight:1}}, '+') : machine(m.t, 'icon', 24, true, 'mv'+i),
+      color: m.t === 'topup' ? '#0B6240' : m.t === 'wash' ? '#0A5570' : '#8A3416',
+      amtTxt: (m.amt > 0 ? '+' : '−') + fmt(m.amt)
+    }));
+    const cheapest = 6000;
+    // recarga
+    const custom = parseInt(String(S.rcCustom).replace(/\D/g,'')) || 0;
+    const rcAmt = S.rcOther ? custom : S.rcAmt;
+    const chips = [[20000,'$20.000'],[50000,'$50.000'],[100000,'$100.000'],['otro','Otro monto']].map(([v,l]) => {
+      const on = v === 'otro' ? S.rcOther : (!S.rcOther && S.rcAmt === v);
+      return {label:l, bc: on ? '#0B6A88' : '#D5E3E9', bg: on ? '#0B6A88' : '#fff', fg: on ? '#fff' : '#0E2A3B',
+        on: () => this.setState(v === 'otro' ? {rcOther:true} : {rcOther:false, rcAmt:v})};
+    });
+    // pagar
+    const selC = CYCLES.find(c => c.id === S.sel);
+    const cycles = CYCLES.map(c => {
+      const ok = c.price <= bal, sel = ok && c.id === S.sel;
+      return {...c, priceTxt: fmt(c.price), sub: ok ? `${c.dur} · ${c.temp}` : `Saldo insuficiente · faltan ${fmt(c.price - bal)}`,
+        subc: ok ? '#52666F' : '#B42318', bc: sel ? '#0B6A88' : '#D5E3E9', bg: sel ? '#EAF5F8' : '#fff', op: ok ? 1 : .55, cur: ok ? 'pointer' : 'not-allowed',
+        rc: sel ? '#0B6A88' : '#B9CDD5', dot: sel ? '#0B6A88' : 'transparent', on: () => ok && this.setState({sel:c.id})};
+    });
+    const canPay = selC && selC.price <= bal;
+    const errMap = {
+      maquina_tomada: {t:'Alguien se adelantó', b:'Otra persona inició esta máquina justo antes que tú. Elige otra máquina libre.', c:'Ver máquinas libres', st:'busy'},
+      saldo_cambio: {t:'Tu saldo cambió', b:`Ya no te alcanza para ${selC ? selC.name : 'este ciclo'}. Recarga o elige un ciclo más corto.`, c:'Recargar saldo', st:'free'}
+    };
+    const err = errMap[outcome] || errMap.maquina_tomada;
+    const payStateMachine = S.pay === 'processing' ? machine('wash', 'registering', 140, rm, 'pp') : S.pay === 'ok' ? machine('wash', 'busy', 150, rm, 'po') : machine('wash', outcome === 'saldo_cambio' ? 'free' : 'fault', 140, rm, 'pe');
+    // terminado
+    const stage = S.doneStage;
+    const doneCopy = [
+      {st:'done', title:'Tu ropa está lista', body:'Abre la puerta y retírala. La máquina se libera para el siguiente vecino al cerrarla.', cta:'Ya abrí la puerta', pill:{...PILL.green, label:'Lista'}, bg:'#F2F8FA'},
+      {st:'door', title:'Puerta abierta', body:'Retira toda tu ropa y cierra la puerta para liberar la máquina.', cta:'Ya cerré la puerta', pill:{...PILL.amber, label:'Puerta abierta'}, bg:'#FFF8E6'},
+      {st:'free', title:'Máquina liberada', body:'Gracias. Te avisaremos la próxima vez que termine un ciclo.', cta:'Volver al inicio', pill:{...PILL.green, label:'Libre'}, bg:'#F2F8FA'}
+    ][stage];
+    // admin
+    const ad = this.adminData(bal);
+    const q = S.q.trim().toLowerCase();
+    const list = USERS.filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
+    const users = list.map(u => ({...u, ini: u.name.split(' ').map(x => x[0]).join(''), balTxt: fmt(ad[u.id].bal), balColor: ad[u.id].bal === 0 ? '#FF8FA3' : '#ECE9FF',
+      bg: S.au === u.id ? '#231C44' : 'transparent', bc: S.au === u.id ? '#8B6CFF' : 'transparent', on: () => this.setState({au:u.id})}));
+    const cu = USERS.find(u => u.id === S.au);
+    const cd = ad[S.au];
+    const cur = {name: cu.name, email: cu.email, ini: cu.name.split(' ').map(x => x[0]).join(''), balTxt: fmt(cd.bal),
+      moves: cd.moves.map((m,i) => ({...m, manual: !!m.manual, hl: m.manual && i === 0 && S.toast ? 'rgba(61,224,240,.08)' : 'transparent', color: m.amt > 0 ? '#3DE0F0' : '#ECE9FF', amtTxt: (m.amt > 0 ? '+' : '−') + fmt(m.amt)}))};
+    const adjN = parseInt(String(S.adjAmt).replace(/\D/g,'')) || 0;
+    const canAdj = adjN > 0 && S.adjReason.trim().length >= 5;
+    const newBal = cd.bal + S.sign * adjN;
+    return {
+      washRow: STATES.map(s => mk('wash', s.st)), dryRow: STATES.map(s => mk('dry', s.st)),
+      balanceTxt: fmt(bal), reachTxt: bal >= cheapest ? `Alcanza para ${Math.floor(bal / cheapest)} lavados rápidos` : 'Recarga para usar una máquina',
+      walletLiquid: liquid(lvl(bal), 'wl', rm), tabs, moves,
+      rcLiquid: liquid(lvl(bal + rcAmt), 'rl', rm), chips, rcOther: S.rcOther, rcCustom: S.rcCustom,
+      onCustom: e => this.setState({rcCustom: e.target.value.replace(/[^\d.]/g,'')}),
+      rcAfterTxt: fmt(bal + rcAmt), rcAmtTxt: fmt(rcAmt), rcBtnBg: rcAmt >= 10000 ? '#0B6A88' : '#9DB4BE', rcRedirect: S.rcRedirect,
+      onContinue: () => { if (rcAmt < 10000) return; this.setState({rcRedirect:true}); clearTimeout(this.t1); this.t1 = setTimeout(() => this.setState({rcRedirect:false}), 2600); },
+      barEl: React.createElement('div', {style:{width:'40%', height:'100%', background:'#3BD0E3', borderRadius:3, animation:'bar 1.2s ease-in-out infinite'}}),
+      barEl2: React.createElement('div', {style:{width:'40%', height:'100%', background:'#1FB6C9', borderRadius:3, animation:'bar 1.2s ease-in-out infinite'}}),
+      payMachine: machine('wash', 'free', 64, rm, 'pm'), cycles,
+      afterPayTxt: canPay ? fmt(bal - selC.price) : '—',
+      payBtnBg: canPay ? '#0B6A88' : '#9DB4BE', payBtnTxt: canPay ? `Pagar ${fmt(selC.price)} e iniciar` : 'Elige un ciclo',
+      onPay: () => { if (!canPay || S.pay !== 'idle') return; this.setState({pay:'processing'}); clearTimeout(this.t2);
+        this.t2 = setTimeout(() => this.setState({pay: outcome === 'exito' ? 'ok' : 'err'}), 2200); },
+      onPayReset: () => this.setState({pay:'idle'}),
+      payBusy: S.pay === 'processing', payOk: S.pay === 'ok', payErr: S.pay === 'err', payStateMachine,
+      selPriceTxt: selC ? fmt(selC.price) : '', selName: selC ? selC.name : '',
+      errTitle: err.t, errBody: err.b, errCta: err.c,
+      scanMachine: machine('wash', 'registering', 150, rm, 'sc'), foundMachine: machine('wash', 'free', 64, rm, 'fd'),
+      code: S.code, onCode: e => this.setState({code: e.target.value.toUpperCase()}), found: S.found,
+      onFound: () => this.setState({found:true}), onRescan: () => this.setState({found:false, code:''}),
+      photoBg: S.photo ? 'url(' + S.photo + ')' : 'none', initials: S.photo ? '' : (S.prof.name.trim().split(/\s+/).slice(0,2).map(x => x[0] || '').join('').toUpperCase() || '?'),
+      onPhoto: e => { const file = e.target.files && e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => this.setState({photo: r.result, dirty:true, saved:false}); r.readAsDataURL(file); },
+      fields: [['name','Nombre completo','text'],['email','Email','email'],['phone','Celular','tel'],['unit','Apartamento','text']].map(([k,l,t],i,arr) => ({label:l, type:t, value:S.prof[k], bb: i < arr.length - 1 ? '1px solid #EAF0F3' : 'none',
+        on: e => this.setState({prof:{...S.prof, [k]: e.target.value}, dirty:true, saved:false})})),
+      toggles: [['notif','Avisarme cuando termine','Notificación al finalizar cada ciclo'],['receipts','Recibos por email','Comprobante de cada recarga y uso']].map(([k,l,s],i) => ({label:l, sub:s, bb: i === 0 ? '1px solid #EAF0F3' : 'none',
+        track: S.prefs[k] ? '#22B07D' : '#C5D3D9', knob: S.prefs[k] ? '23px' : '3px', on: () => this.setState({prefs:{...S.prefs, [k]: !S.prefs[k]}, dirty:true, saved:false})})),
+      saveBg: S.saved ? '#22B07D' : S.dirty ? '#0B6A88' : '#9DB4BE', saveTxt: S.saved ? 'Cambios guardados ✓' : 'Guardar cambios',
+      onSave: () => { if (!S.dirty) return; this.setState({dirty:false, saved:true}); clearTimeout(this.t4); this.t4 = setTimeout(() => this.setState({saved:false}), 2400); },
+      notifIcon: machine('wash', 'icon', 22, true, 'ni'),
+      doneMachine: machine('wash', doneCopy.st, 150, rm, 'dn'), doneTitle: doneCopy.title, doneBody: doneCopy.body, doneCta: doneCopy.cta, donePill: doneCopy.pill, doneBg: doneCopy.bg,
+      onDoneNext: () => this.setState({doneStage: (stage + 1) % 3}),
+      q: S.q, onQ: e => this.setState({q: e.target.value}), users, resultsTxt: `${list.length} ${list.length === 1 ? 'usuario' : 'usuarios'}`, cur,
+      modal: S.modal, toast: S.toast,
+      openModal: () => this.setState({modal:true, adjAmt:'', adjReason:'', sign:1}),
+      closeModal: () => this.setState({modal:false}),
+      signPlus: () => this.setState({sign:1}), signMinus: () => this.setState({sign:-1}),
+      plusBg: S.sign > 0 ? '#8B6CFF' : 'transparent', plusFg: S.sign > 0 ? '#fff' : '#A39DC4',
+      minusBg: S.sign < 0 ? '#8B6CFF' : 'transparent', minusFg: S.sign < 0 ? '#fff' : '#A39DC4',
+      signChar: S.sign > 0 ? '+' : '−', adjAmt: S.adjAmt, adjReason: S.adjReason,
+      onAdjAmt: e => this.setState({adjAmt: e.target.value.replace(/[^\d.]/g,'')}),
+      onAdjReason: e => this.setState({adjReason: e.target.value}),
+      newBalTxt: (newBal < 0 ? '−' : '') + fmt(newBal),
+      confBg: canAdj ? '#8B6CFF' : '#2C2550', confFg: canAdj ? '#fff' : '#6E6894', confCur: canAdj ? 'pointer' : 'not-allowed',
+      confirmAdj: () => {
+        if (!canAdj) return;
+        const nd = {...ad, [S.au]: {bal: newBal, moves: [{date:'Ahora', concept:'Ajuste manual', detail: S.adjReason.trim(), amt: S.sign * adjN, manual:true}, ...cd.moves]}};
+        this.setState({admin: nd, modal:false, toast:true}); clearTimeout(this.t3); this.t3 = setTimeout(() => this.setState({toast:false}), 2800);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
