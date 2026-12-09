@@ -1429,7 +1429,7 @@ cd /opt/spinpay-agent
                   tareas apt diarias) y limita los logs a 30 MB, para dejar CPU y SD
                   tranquilas.
                 </li>
-                <li><Code>--portal</Code>: instala el portal de WiFi (ver paso 4).</li>
+                <li><Code>--sin-portal</Code>: no instala el portal de WiFi. Por defecto se instala (ver paso 4); solo corre al arrancar, no consume CPU después.</li>
               </ul>
               <p className="my-3 max-w-[68ch] text-[15px] text-ink-dim">
                 <Code>limpiar-agente-viejo.sh</Code> muestra qué servicios y carpetas del agente
@@ -1456,7 +1456,7 @@ cd /opt/spinpay-agent
               </p>
 
                             <h3 className="mt-9 mb-2.5 font-display text-[18px] font-semibold">
-                <HNum>4</HNum>WiFi (solo si no vino precargado en el paso 1; requiere --portal)
+                <HNum>4</HNum>WiFi (solo si no vino precargado en el paso 1)
               </h3>
               <p className="my-3 max-w-[68ch] text-[15px] text-ink-dim">
                 Si al prender no encuentra ninguna red conocida en 45 segundos, levanta solo un
@@ -1467,6 +1467,15 @@ cd /opt/spinpay-agent
                 la real, nunca asumirla fija). Conectate a ese hotspot desde el celular, abrí la IP
                 que diga la pantalla, elegí la red del local de la lista (o escribila a mano) y
                 poné la contraseña.
+              </p>
+              <p className="my-3 max-w-[68ch] text-[15px] text-ink-dim">
+                Si nadie usa el hotspot en 5 minutos, lo apaga, vuelve a probar las redes
+                conocidas y, si siguen sin aparecer, lo prende de nuevo. Así, si se va la luz y el
+                router tarda más que la Pi en volver, la Pi no se queda atascada en modo
+                configuración. Si el WiFi conecta pero no hay internet, no se prende el hotspot
+                (no ayudaría): la pantalla muestra &quot;Sin conexión&quot;, los ciclos en curso
+                siguen hasta terminar y el agente se reconecta solo cuando vuelve internet. Pagar
+                sí necesita internet (la wallet vive en el servidor).
               </p>
               <Callout kind="gotcha">
                 <p>
