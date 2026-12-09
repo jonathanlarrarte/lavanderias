@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { ElegirMaquina } from "@/components/ElegirMaquina";
 import { animDe, Maquina } from "@/components/Maquina";
 import { api, ApiError } from "@/lib/api";
 import { refDeQr } from "@/lib/format";
@@ -172,6 +173,20 @@ export default function Escanear() {
       {encontrada && (
         <>
           <div onClick={() => { setEncontrada(null); ocupado.current = false; }} style={{ position: "fixed", inset: 0, zIndex: 25, background: "rgba(5,6,13,.4)" }} />
+          {(encontrada.grupo?.length ?? 0) > 1 ? (
+          <div className="hoja" role="dialog" aria-label="Elige lavadora o secadora">
+            <span className="disp" style={{ fontSize: 22, textAlign: "center" }}>
+              ¿Lavar o secar?
+            </span>
+            <ElegirMaquina
+              grupo={encontrada.grupo ?? []}
+              elegir={(g) => router.push(g.ciclo_propio && !g.disponible ? "/ciclo" : `/m/${encodeURIComponent(g.codigo)}?e=1`)}
+            />
+            <button className="link" type="button" onClick={() => { setEncontrada(null); ocupado.current = false; setError(null); }}>
+              Escanear otra
+            </button>
+          </div>
+          ) : (
           <div className="hoja" role="dialog" aria-label="Máquina encontrada">
             <div className="blanda" style={{ display: "flex", alignItems: "center", gap: 16, padding: "14px 18px", background: encontrada.tipo === "secadora" ? "#FFF1EA" : undefined }}>
               <Maquina tipo={encontrada.tipo} estado={animDe(encontrada.estado)} ancho={70} />
@@ -192,6 +207,7 @@ export default function Escanear() {
               Escanear otra
             </button>
           </div>
+          )}
         </>
       )}
     </main>

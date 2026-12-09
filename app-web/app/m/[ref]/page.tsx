@@ -5,19 +5,28 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { Confeti } from "@/components/Confeti";
+import { ElegirMaquina } from "@/components/ElegirMaquina";
 import { animDe, Maquina } from "@/components/Maquina";
 import { api, ApiError } from "@/lib/api";
 import { restante, useAhora } from "@/lib/ahora";
 import { hora, pesos } from "@/lib/format";
 import { useSesion } from "@/lib/sesion";
-import type { Ciclo, Plan } from "@/lib/types";
+import type { Ciclo, MaquinaGrupo, Plan } from "@/lib/types";
 
 type Fase = { t: "elegir" } | { t: "pagando" } | { t: "ok"; ciclo: Ciclo } | { t: "error"; titulo: string; texto: string; cta: string; ir: string | null; anim: "busy" | "free" | "offline" };
 
 const PILL: Record<string, string> = { libre: "verde", en_uso: "agua", sin_conexion: "gris", fuera_de_servicio: "rojo" };
 
-export default function ElegirCiclo({ params }: { params: Promise<{ ref: string }> }) {
+export default function ElegirCiclo({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ref: string }>;
+  searchParams: Promise<{ e?: string }>;
+}) {
   const { ref } = use(params);
+  // ?e=1: ya se eligió lavadora/secadora en el selector (un solo QR por Pi).
+  const [elegida, setElegida] = useState(use(searchParams).e === "1");
   const router = useRouter();
   const qc = useQueryClient();
   const { me } = useSesion();
@@ -47,6 +56,32 @@ export default function ElegirCiclo({ params }: { params: Promise<{ ref: string 
           <Link href="/escanear" className="btn">
             Escanear
           </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const grupo = m?.grupo ?? [];
+  function elegir(g: MaquinaGrupo) {
+    if (g.ciclo_propio && !g.disponible) return router.push("/ciclo");
+    if (m && g.device_id === m.device_id) return setElegida(true);
+    router.push(`/m/${encodeURIComponent(g.codigo)}?e=1`);
+  }
+
+  if (m && grupo.length > 1 && !elegida) {
+    return (
+      <main className="app">
+        <div className="top">
+          <Link href="/" className="atras" aria-label="Volver">
+            ‹
+          </Link>
+          <h1 className="disp" style={{ fontSize: 22 }}>
+            ¿Lavar o secar?
+          </h1>
+        </div>
+        <div className="cuerpo" style={{ gap: 18 }}>
+          <p className="sub">Elige la máquina y luego el ciclo. Tu saldo: <b>{pesos(m.saldo_centavos)}</b></p>
+          <ElegirMaquina grupo={grupo} elegir={elegir} />
         </div>
       </main>
     );
@@ -87,7 +122,17 @@ export default function ElegirCiclo({ params }: { params: Promise<{ ref: string 
   return (
     <main className="app">
       <div className="top">
-        <Link href="/" className="atras" aria-label="Volver">
+        <Link
+          href={grupo.length > 1 ? `/m/${encodeURIComponent(grupo[0].codigo)}` : "/"}
+          onClick={(e) => {
+            if (grupo.length > 1 && m && grupo[0].device_id === m.device_id) {
+              e.preventDefault();
+              setElegida(false);
+            }
+          }}
+          className="atras"
+          aria-label="Volver"
+        >
           ‹
         </Link>
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>

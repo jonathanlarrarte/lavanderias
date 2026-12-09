@@ -66,6 +66,22 @@ export interface Maquina {
   ciclo_propio: boolean;
   saldo_centavos: number;
   planes: Plan[];
+  // Máquinas de la misma Pi (un solo QR). Vacío si controla una sola.
+  grupo?: MaquinaGrupo[];
+}
+
+export interface MaquinaGrupo {
+  device_id: string;
+  codigo: string;
+  tipo: DeviceTipo;
+  nombre: string;
+  canal: number;
+  disponible: boolean;
+  estado: EstadoMaquina;
+  estado_texto: string;
+  fin_estimado_at: string | null;
+  ciclo_propio: boolean;
+  cantidad_ciclos: number;
 }
 
 export interface Ciclo {

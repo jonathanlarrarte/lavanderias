@@ -64,7 +64,7 @@ function ConnectCommand({ online, device }: { online: boolean; device: Device })
     return (
       <p className="muted small">
         <span style={{ color: "var(--ok)" }}>●</span> La Pi está en línea
-        {device.principal_id ? " (esta máquina va en el canal 2: relé IN2, botón 2)." : " (canal 1: relé IN1, botón 1)."}
+        {device.principal_id ? " (esta máquina va en el canal 2: relé IN2)." : " (canal 1: relé IN1)."}
       </p>
     );
   }
@@ -349,7 +349,7 @@ function DeviceAccordion({
           </span>
           <span className="small muted">
             {DEVICE_TIPO_LABELS[device.tipo]} · {device.codigo || `ID ${device.id.slice(0, 8)}`}
-            {device.principal_id ? " · botón 2" : ""}
+            {device.principal_id ? " · canal 2" : ""}
           </span>
         </span>
         <span className={`conn ${online ? "ok" : ""}`}>

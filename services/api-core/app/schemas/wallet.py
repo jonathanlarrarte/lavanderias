@@ -141,6 +141,23 @@ class PlanAppOut(BaseModel):
     alcanza: bool
 
 
+class MaquinaGrupoOut(BaseModel):
+    """Una máquina de la misma Pi, para el selector "¿Lavadora o secadora?"
+    que la app muestra al escanear el QR (uno solo por Pi)."""
+
+    device_id: uuid.UUID
+    codigo: str
+    tipo: DeviceType
+    nombre: str
+    canal: int
+    disponible: bool
+    estado: str
+    estado_texto: str
+    fin_estimado_at: datetime | None = None
+    ciclo_propio: bool = False
+    cantidad_ciclos: int = 0
+
+
 class MaquinaAppOut(BaseModel):
     device_id: uuid.UUID
     codigo: str
@@ -158,6 +175,9 @@ class MaquinaAppOut(BaseModel):
     ciclo_propio: bool = False
     saldo_centavos: int
     planes: list[PlanAppOut]
+    # Las máquinas de la misma Pi (esta incluida), por canal. Vacío si la Pi
+    # controla una sola máquina: entonces la app va directo a los ciclos.
+    grupo: list[MaquinaGrupoOut] = []
 
 
 class IniciarCicloIn(BaseModel):

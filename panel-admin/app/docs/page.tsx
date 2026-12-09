@@ -45,7 +45,7 @@ const NAV = [
     items: [
       { id: "apis", label: "APIs" },
       { id: "infra", label: "Infraestructura" },
-      { id: "hardware", label: "Cablear relés y botones" },
+      { id: "hardware", label: "Cablear los relés" },
       { id: "instalar-pi", label: "Instalar el agente en la Pi" },
     ],
   },
@@ -401,8 +401,8 @@ export default function DocsPage() {
                     <Td>Python, en la Raspberry Pi</Td>
                     <Td>
                       El firmware (repo <Code>agent-lavanderias</Code>): controla 1 o 2 máquinas,
-                      un relé por máquina sostenido durante el ciclo, botones para elegir la
-                      máquina en pantalla y el QR que abre la app.
+                      un relé por máquina sostenido durante el ciclo y un solo QR que abre la
+                      app (ahí se elige lavar o secar).
                     </Td>
                   </tr>
                   <tr>
@@ -1285,12 +1285,12 @@ export default function DocsPage() {
             <section id="hardware" className="mt-16 scroll-mt-6">
               <SectionTag>12 — referencia</SectionTag>
               <h2 className="font-display text-[24px] font-semibold tracking-[-0.01em]">
-                Cablear relés y botones
+                Cablear los relés
               </h2>
               <p className="my-4 max-w-[68ch] text-[15px] text-ink-dim">
                 Una Pi controla 1 o 2 máquinas. La pantalla es un HAT que tapa físicamente los
-                pines 1 a 26, así que relés y botones van en el bloque libre 27–40 (salvo el 5V del
-                relé).
+                pines 1 a 26, así que los relés van en el bloque libre 27–40 (salvo el 5V). No hay
+                botones físicos: la máquina se elige en la app.
               </p>
 
               <TableWrap>
@@ -1306,8 +1306,6 @@ export default function DocsPage() {
                   <tr><Td first>Relé GND</Td><Td>34</Td><Td>—</Td></tr>
                   <tr><Td first>Relé canal 1 (IN1)</Td><Td>37</Td><Td>GPIO26</Td></tr>
                   <tr><Td first>Relé canal 2 (IN2)</Td><Td>31</Td><Td>GPIO6</Td></tr>
-                  <tr><Td first>Botón máquina 1</Td><Td>32 → GND (30/39)</Td><Td>GPIO12</Td></tr>
-                  <tr><Td first>Botón máquina 2</Td><Td>33 → GND (30/39)</Td><Td>GPIO13</Td></tr>
                 </tbody>
               </TableWrap>
 
@@ -1321,17 +1319,17 @@ export default function DocsPage() {
                   </p>
                 </Card>
                 <Card>
-                  <h4 className="mb-1.5 font-display text-[14px] font-semibold text-accent">Botones</h4>
+                  <h4 className="mb-1.5 font-display text-[14px] font-semibold text-accent">Un QR</h4>
                   <p className="m-0 text-[13.6px] text-ink-dim">
-                    Pulsador entre el GPIO y GND, sin resistencia (pull-up interno). Solo eligen
-                    qué máquina muestra la pantalla; vuelve sola a la máquina 1 a los 90 s.
+                    La pantalla muestra un solo QR por Pi. Al escanearlo, la app pregunta
+                    &quot;¿Lavar o secar?&quot; y muestra los ciclos de la elegida.
                   </p>
                 </Card>
                 <Card>
                   <h4 className="mb-1.5 font-display text-[14px] font-semibold text-accent">1 máquina</h4>
                   <p className="m-0 text-[13.6px] text-ink-dim">
-                    Solo relé en el canal 1 (pin 37). Los botones no se cablean: un pin libre con
-                    pull-up nunca se &quot;presiona&quot;.
+                    Solo relé en el canal 1 (pin 37). La app va directo a los ciclos, sin
+                    preguntar lavar o secar.
                   </p>
                 </Card>
               </div>
@@ -1339,12 +1337,11 @@ export default function DocsPage() {
               <Callout kind="why">
                 <p>
                   <strong className="text-ink">¿Qué relé se enciende al pagar?</strong> Siempre
-                  el de la máquina pagada, sin importar cuál esté en pantalla: cada canal es un
-                  dispositivo distinto con su propio QR, y el pago llega por el topic MQTT de ese
-                  dispositivo. El botón solo sirve para que el vecino vea el QR de la máquina que
-                  quiere usar. Al arrancar un ciclo la pantalla salta a esa máquina como
-                  confirmación; abajo, dos pestañas muestran el estado de cada una (Libre / 23
-                  min).
+                  el de la máquina que el vecino eligió en la app: cada canal es un dispositivo
+                  distinto (sus ciclos, su licencia) y el pago se enruta al tópico de la Pi con
+                  su <Code>canal</Code>. La pantalla mantiene el QR visible y abajo muestra el
+                  estado de cada máquina (Libre / 23 min), para que se pueda pagar una mientras la
+                  otra está en uso.
                 </p>
               </Callout>
               <Callout kind="gotcha">
@@ -1445,14 +1442,14 @@ cd /opt/spinpay-agent
               </Callout>
 
               <h3 className="mt-9 mb-2.5 font-display text-[18px] font-semibold">
-                <HNum>3</HNum>Cablear la pantalla, los relés y los botones
+                <HNum>3</HNum>Cablear la pantalla y los relés
               </h3>
               <p className="my-3 max-w-[68ch] text-[15px] text-ink-dim">
                 Ver{" "}
                 <a href="#hardware" className="text-accent hover:underline">
-                  Cablear relés y botones
+                  Cablear los relés
                 </a>
-                : relé 1 en el pin 37, relé 2 en el 31, botones en el 32 y el 33.
+                : relé 1 en el pin 37, relé 2 en el 31.
               </p>
 
                             <h3 className="mt-9 mb-2.5 font-display text-[18px] font-semibold">
@@ -1651,8 +1648,8 @@ cd /opt/spinpay-agent
               <p className="my-3 max-w-[68ch] text-[15px] text-ink-dim">
                 Si la Pi controla también una secadora (o una segunda lavadora), se pulsa el{" "}
                 <Code>+</Code> de la tarjeta del dispositivo y se elige tipo y nombre: no hay
-                segundo código. La pantalla pasa a mostrar dos pestañas (ej. Lavadora / Secadora)
-                con el QR de la elegida; los botones físicos cambian de pestaña. Después, cargar
+                segundo código. La pantalla sigue con un solo QR y abajo muestra el estado de las dos;
+                al escanearlo, la app pregunta &quot;¿Lavar o secar?&quot;. Después, cargar
                 los planes (ciclos) de cada máquina: nombre, descripción, minutos y precio
                 (ej. lavado 30 min, lavado 60 min, secado 15 min). El vecino elige uno y la wallet
                 descuenta ese precio; el relé de esa máquina queda encendido los minutos del

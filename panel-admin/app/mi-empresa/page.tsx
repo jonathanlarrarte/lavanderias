@@ -417,7 +417,7 @@ function DeviceCard({
         <span className="bd bd-a dev-tag">
           {DEVICE_TIPO_LABELS[device.tipo]}
           {device.codigo ? ` · ${device.codigo}` : ""}
-          {device.principal_id ? " · Botón 2" : ""}
+          {device.principal_id ? " · canal 2" : ""}
         </span>
         {puedeSegunda && (
           <button

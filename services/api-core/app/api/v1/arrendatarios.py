@@ -58,6 +58,7 @@ from app.schemas.wallet import (
     EnlaceOut,
     IniciarCicloIn,
     MaquinaAppOut,
+    MaquinaGrupoOut,
     MovimientoOut,
     OlvidoIn,
     PasswordChangeIn,
@@ -611,13 +612,54 @@ async def _buscar_maquina(db: AsyncSession, ref: str) -> Device:
     return device
 
 
+async def _grupo(db: AsyncSession, device: Device, user: EndUser) -> list[MaquinaGrupoOut]:
+    """Máquinas de la Pi de `device` (la enrolada, canal 1, y la agregada con
+    "+", canal 2). La Pi muestra un solo QR; la app pregunta cuál usar."""
+    principal_id = device.principal_id or device.id
+    hermanas = (
+        (
+            await db.execute(
+                select(Device)
+                .where(or_(Device.id == principal_id, Device.principal_id == principal_id))
+                .order_by(Device.canal)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if len(hermanas) < 2:
+        return []
+    grupo = []
+    for d in hermanas:
+        out = await _maquina_out(db, d, user)
+        grupo.append(
+            MaquinaGrupoOut(
+                device_id=out.device_id,
+                codigo=out.codigo,
+                tipo=out.tipo,
+                nombre=out.nombre,
+                canal=d.canal,
+                disponible=out.disponible,
+                estado=out.estado,
+                estado_texto=out.estado_texto,
+                fin_estimado_at=out.fin_estimado_at,
+                ciclo_propio=out.ciclo_propio,
+                cantidad_ciclos=len(out.planes),
+            )
+        )
+    return grupo
+
+
 @router.get("/maquinas/{ref}", response_model=MaquinaAppOut)
 async def get_maquina(
     ref: str,
     user: EndUser = Depends(get_current_end_user),
     db: AsyncSession = Depends(get_db_for_arrendatario),
 ) -> MaquinaAppOut:
-    return await _maquina_out(db, await _buscar_maquina(db, ref), user)
+    device = await _buscar_maquina(db, ref)
+    out = await _maquina_out(db, device, user)
+    out.grupo = await _grupo(db, device, user)
+    return out
 
 
 @router.post(

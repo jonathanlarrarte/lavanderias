@@ -7,7 +7,7 @@ import type { Device, DeviceTipo } from "@/lib/types";
 /**
  * Una Raspberry Pi puede manejar dos máquinas (relé de 2 canales). La Pi se
  * vincula una sola vez; la segunda máquina se agrega acá con el "+", sin otro
- * código. En la pantalla de la Pi aparecen las dos (botón 1 y botón 2).
+ * código. La Pi muestra un solo QR y la app pregunta lavar o secar.
  */
 export function SegundaMaquina({
   device,
@@ -28,7 +28,7 @@ export function SegundaMaquina({
     const pi = devices.find((d) => d.id === device.principal_id);
     return (
       <div className="small muted">
-        Segunda máquina (canal 2, botón 2) del dispositivo{" "}
+        Segunda máquina (canal 2 del relé) del dispositivo{" "}
         <span className="strong">{pi?.ubicacion ?? pi?.codigo ?? "principal"}</span>
       </div>
     );
@@ -38,7 +38,7 @@ export function SegundaMaquina({
   if (segunda) {
     return (
       <div className="small muted">
-        Canal 1 (botón 1): esta máquina · Canal 2 (botón 2):{" "}
+        Canal 1: esta máquina · Canal 2:{" "}
         <span className="strong">
           {segunda.ubicacion ?? segunda.codigo} · {segunda.tipo === "secadora" ? "Secadora" : "Lavadora"}
         </span>
@@ -76,8 +76,8 @@ export function SegundaMaquina({
       <div>
         <div className="strong">Segunda máquina en esta Raspberry Pi</div>
         <p className="hint" style={{ margin: "4px 0 0" }}>
-          Va en el canal 2 del relé (pin 31) y se elige con el botón 2. Tiene sus propios ciclos y
-          precios.
+          Va en el canal 2 del relé (pin 31). La Pi sigue mostrando un solo QR: al escanearlo, la app
+          pregunta si lavar o secar. Tiene sus propios ciclos y precios.
         </p>
       </div>
       <div className="row" style={{ gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
