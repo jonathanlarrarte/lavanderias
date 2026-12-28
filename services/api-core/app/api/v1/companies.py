@@ -12,7 +12,7 @@ from app.ca import sign_device_csr
 from app.core.crypto import encrypt_secret
 from app.core.security import generate_api_key, hash_password
 from app.db import get_admin_db
-from app.maquinas import agregar_segunda, config_pi, enviar_config
+from app.maquinas import agregar_segunda, config_pi, enviar_config, limpiar_sede, poner_sede
 from app.models import (
     ApiKey,
     Company,
@@ -54,7 +54,7 @@ from app.schemas.company import (
     CompanyUserPasswordReset,
     CompanyUserUpdate,
 )
-from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate, SegundaMaquinaIn
+from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate, SegundaMaquinaIn, SedeUpdate
 from app.schemas.enrollment import EnrollmentLink
 from app.schemas.pricing_plan import PricingPlanCreate, PricingPlanOut, PricingPlanUpdate
 from app.schemas.stats import CompanyStatsOut
@@ -485,7 +485,9 @@ async def create_company_device(
     company = await db.get(Company, empresa_id)
     if company is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
-    device = Device(empresa_id=company.id, tipo=payload.tipo, ubicacion=payload.ubicacion)
+    device = Device(empresa_id=company.id, tipo=payload.tipo, ubicacion=payload.ubicacion, 
+        sede=limpiar_sede(payload.sede),
+    )
     db.add(device)
     await db.flush()
     await ensure_device_license(db, company.id, device.id)
@@ -721,7 +723,9 @@ async def link_enrollment(
             detail="El código expiró — el dispositivo tiene que generar uno nuevo",
         )
 
-    device = Device(empresa_id=company.id, tipo=payload.tipo, ubicacion=payload.ubicacion)
+    device = Device(empresa_id=company.id, tipo=payload.tipo, ubicacion=payload.ubicacion, 
+        sede=limpiar_sede(payload.sede),
+    )
     db.add(device)
     await db.flush()
     await ensure_device_license(db, company.id, device.id)
@@ -908,3 +912,29 @@ async def get_company_stats(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Empresa no encontrada")
 
     return await company_stats(empresa_id, db)
+
+
+@router.patch(
+    "/{empresa_id}/devices/{device_id}/sede",
+    response_model=list[DeviceOut],
+    dependencies=[Depends(require_super_admin)],
+)
+async def update_company_device_sede(
+    empresa_id: str,
+    device_id: str,
+    payload: SedeUpdate,
+    db: AsyncSession = Depends(get_admin_db),
+) -> list[Device]:
+    device = await db.get(Device, device_id)
+    if device is None or str(device.empresa_id) != empresa_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Dispositivo no encontrado"
+        )
+    maquinas = await poner_sede(db, device, payload.sede)
+    await db.flush()
+    config = await config_pi(db, device)
+    for m in maquinas:
+        await db.refresh(m)
+    await db.commit()
+    await enviar_config(config)
+    return maquinas

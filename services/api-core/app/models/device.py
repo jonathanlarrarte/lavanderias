@@ -14,6 +14,9 @@ class Device(Base, UUIDPkMixin, TenantMixin, TimestampMixin):
 
     tipo: Mapped[DeviceType] = mapped_column(Enum(DeviceType, name="device_type"), nullable=False)
     ubicacion: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Sede donde está la máquina (migración 0019); la 2da máquina de una Pi
+    # comparte la de la Pi.
+    sede: Mapped[str | None] = mapped_column(String(80), nullable=True)
     # LV-0001 / SC-0002 — lo asigna un trigger en la DB al insertar (ver
     # migración 0015); se escribe a mano en la app si la cámara no lee el QR.
     codigo: Mapped[str] = mapped_column(String(12), nullable=False, server_default=FetchedValue())

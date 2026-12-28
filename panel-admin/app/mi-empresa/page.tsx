@@ -6,6 +6,7 @@ import { AdmShell } from "@/components/AdmShell";
 import { AuthGuard } from "@/components/AuthGuard";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { SegundaMaquina } from "@/components/SegundaMaquina";
+import { SedeDispositivo } from "@/components/SedeDispositivo";
 import { InicioCiclo } from "@/components/InicioCiclo";
 import { LaundryMachineIcon } from "@/components/LaundryMachineIcon";
 import { LinkDeviceDrawer } from "@/components/LinkDeviceDrawer";
@@ -346,6 +347,16 @@ function DeviceDetailModal({
         />
 
         <hr className="rule" />
+        <SedeDispositivo
+          device={device}
+          devices={devices}
+          guardar={async (sede) => {
+            await api.setMyDeviceSede(device.id, sede);
+            await queryClient.invalidateQueries({ queryKey: ["me", "devices"] });
+          }}
+        />
+
+        <hr className="rule" />
         <DevicePricingPlans
           device={device}
           otra={devices.find((d) => d.id !== device.id && (d.principal_id === device.id || device.principal_id === d.id))}
@@ -420,6 +431,7 @@ function DeviceCard({
           {DEVICE_TIPO_LABELS[device.tipo]}
           {device.codigo ? ` · ${device.codigo}` : ""}
           {device.principal_id ? " · canal 2" : ""}
+          {device.sede ? ` · 📍 ${device.sede}` : ""}
         </span>
         {puedeSegunda && (
           <button

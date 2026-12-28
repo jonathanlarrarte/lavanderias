@@ -565,6 +565,7 @@ async def _maquina_out(db: AsyncSession, device: Device, user: EndUser) -> Maqui
         codigo=device.codigo,
         tipo=device.tipo,
         nombre=device.ubicacion or device.codigo,
+        sede=device.sede,
         conectada=conectada,
         disponible=conectada and not suspendida and not ocupada,
         estado=estado,
@@ -591,7 +592,12 @@ async def listar_maquinas(
     user: EndUser = Depends(get_current_end_user),
     db: AsyncSession = Depends(get_db_for_arrendatario),
 ) -> list[MaquinaAppOut]:
-    devices = (await db.execute(select(Device).order_by(Device.codigo))).scalars().all()
+    # Por sede (las sin sede al final) y luego por código.
+    devices = (
+        (await db.execute(select(Device).order_by(Device.sede.is_(None), Device.sede, Device.codigo)))
+        .scalars()
+        .all()
+    )
     return [await _maquina_out(db, d, user) for d in devices]
 
 
@@ -640,6 +646,7 @@ async def _grupo(db: AsyncSession, device: Device, user: EndUser) -> list[Maquin
                 codigo=out.codigo,
                 tipo=out.tipo,
                 nombre=out.nombre,
+                sede=out.sede,
                 canal=d.canal,
                 disponible=out.disponible,
                 estado=out.estado,

@@ -178,6 +178,11 @@ export default function Escanear() {
             <span className="disp" style={{ fontSize: 22, textAlign: "center" }}>
               ¿Lavar o secar?
             </span>
+            {encontrada.sede && (
+              <span className="sub" style={{ textAlign: "center", marginTop: -8 }}>
+                📍 {encontrada.sede}
+              </span>
+            )}
             <ElegirMaquina
               grupo={encontrada.grupo ?? []}
               elegir={(g) => router.push(g.ciclo_propio && !g.disponible ? "/ciclo" : `/m/${encodeURIComponent(g.codigo)}?e=1`)}
@@ -194,7 +199,10 @@ export default function Escanear() {
                 <span className="disp" style={{ fontSize: 20 }}>
                   {encontrada.nombre}
                 </span>
-                <span className="sub small">{encontrada.codigo}</span>
+                <span className="sub small">
+                  {encontrada.codigo}
+                  {encontrada.sede ? ` · 📍 ${encontrada.sede}` : ""}
+                </span>
                 <span className={`pill ${PILL[encontrada.estado]}`} style={{ alignSelf: "flex-start" }}>
                   {encontrada.estado_texto}
                 </span>

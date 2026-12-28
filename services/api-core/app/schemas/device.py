@@ -9,6 +9,7 @@ from app.models.enums import DeviceStatus, DeviceType
 class DeviceCreate(BaseModel):
     tipo: DeviceType
     ubicacion: str | None = None
+    sede: str | None = Field(default=None, max_length=80)
 
 
 class DeviceOut(BaseModel):
@@ -18,6 +19,7 @@ class DeviceOut(BaseModel):
     codigo: str
     tipo: DeviceType
     ubicacion: str | None
+    sede: str | None = None
     estado: DeviceStatus
     ultimo_heartbeat_at: datetime | None
     created_at: datetime
@@ -25,6 +27,12 @@ class DeviceOut(BaseModel):
     pulso_gap_ms: int | None
     principal_id: uuid.UUID | None = None
     canal: int = 1
+
+
+class SedeUpdate(BaseModel):
+    """Sede de la Pi y de su segunda máquina. Vacío o null = sin sede."""
+
+    sede: str | None = Field(default=None, max_length=80)
 
 
 class SegundaMaquinaIn(BaseModel):

@@ -57,6 +57,18 @@ function TarjetaCiclo({ c, ahora }: { c: Ciclo; ahora: number }) {
   );
 }
 
+/** Agrupa por sede (en el orden que llegan). Si ninguna tiene sede, un solo
+ *  grupo sin título; si algunas sí, las sin sede van en "Otras". */
+function porSede(lista: M[]): [string | null, M[]][] {
+  if (!lista.some((m) => m.sede)) return [[null, lista]];
+  const grupos = new Map<string, M[]>();
+  for (const m of lista) {
+    const k = m.sede ?? "Otras";
+    grupos.set(k, [...(grupos.get(k) ?? []), m]);
+  }
+  return [...grupos.entries()];
+}
+
 function Tile({ m, ahora, i, desdeApp }: { m: M; ahora: number; i: number; desdeApp: boolean }) {
   const casi = m.fin_estimado_at ? new Date(m.fin_estimado_at).getTime() - ahora < 5 * 60_000 : false;
   const seca = m.tipo === "secadora";
@@ -134,11 +146,23 @@ export default function Inicio() {
             Para usar una máquina, escanea su QR o escribe el código que tiene pegado.
           </p>
         )}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          {lista.map((m, i) => (
-            <Tile key={m.device_id} m={m} ahora={ahora} i={i} desdeApp={!!me?.inicio_app} />
-          ))}
-        </div>
+        {porSede(lista).map(([sede, maquinasSede], g) => (
+          <section key={sede ?? "_sin"} aria-label={sede ?? "Máquinas"} style={{ marginTop: g === 0 ? 0 : 18 }}>
+            {sede !== null && (
+              <h3 style={{ display: "flex", alignItems: "center", gap: 8, font: "800 15px var(--f-body)", margin: "0 0 10px", color: "var(--navy)" }}>
+                <span aria-hidden="true">📍</span> {sede}
+                <span style={{ font: "600 12px var(--f-body)", color: "var(--muted)" }}>
+                  · {maquinasSede.filter((m) => m.disponible).length} libre{maquinasSede.filter((m) => m.disponible).length === 1 ? "" : "s"}
+                </span>
+              </h3>
+            )}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              {maquinasSede.map((m, i) => (
+                <Tile key={m.device_id} m={m} ahora={ahora} i={i} desdeApp={!!me?.inicio_app} />
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
       <Nav />
     </main>

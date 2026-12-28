@@ -7,6 +7,7 @@ import { FormEvent, useState } from "react";
 import { AdmShell } from "@/components/AdmShell";
 import { AuthGuard } from "@/components/AuthGuard";
 import { SegundaMaquina } from "@/components/SegundaMaquina";
+import { SedeDispositivo } from "@/components/SedeDispositivo";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { LinkDeviceDrawer } from "@/components/LinkDeviceDrawer";
 import { RevealSecret } from "@/components/RevealSecret";
@@ -350,6 +351,7 @@ function DeviceAccordion({
           <span className="small muted">
             {DEVICE_TIPO_LABELS[device.tipo]} · {device.codigo || `ID ${device.id.slice(0, 8)}`}
             {device.principal_id ? " · canal 2" : ""}
+            {device.sede ? ` · 📍 ${device.sede}` : ""}
           </span>
         </span>
         <span className={`conn ${online ? "ok" : ""}`}>
@@ -368,6 +370,14 @@ function DeviceAccordion({
           devices={devices}
           agregar={async (tipo, ubicacion) => {
             await api.addCompanySecondMachine(empresaId, device.id, tipo, ubicacion);
+            await queryClient.invalidateQueries({ queryKey: ["companies", empresaId, "devices"] });
+          }}
+        />
+        <SedeDispositivo
+          device={device}
+          devices={devices}
+          guardar={async (sede) => {
+            await api.setCompanyDeviceSede(empresaId, device.id, sede);
             await queryClient.invalidateQueries({ queryKey: ["companies", empresaId, "devices"] });
           }}
         />

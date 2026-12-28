@@ -62,6 +62,7 @@ export interface Maquina {
   codigo: string;
   tipo: DeviceTipo;
   nombre: string;
+  sede: string | null;
   conectada: boolean;
   disponible: boolean;
   estado: EstadoMaquina;
@@ -79,6 +80,7 @@ export interface MaquinaGrupo {
   codigo: string;
   tipo: DeviceTipo;
   nombre: string;
+  sede: string | null;
   canal: number;
   disponible: boolean;
   estado: EstadoMaquina;

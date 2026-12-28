@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db_for_empresa_user, require_empresa_admin, require_empresa_user
 from app.billing_helpers import ensure_device_license
 from app.ca import sign_device_csr
-from app.maquinas import agregar_segunda, avisar_config
+from app.maquinas import agregar_segunda, avisar_config, limpiar_sede, poner_sede
 from app.models import (
     Company,
     CompanySubscription,
@@ -26,7 +26,13 @@ from app.models import (
     SubscriptionPlan,
 )
 from app.models.enums import EnrollmentStatus, SubscriptionStatus
-from app.schemas.device import DeviceCreate, DeviceOut, DevicePulseUpdate, SegundaMaquinaIn
+from app.schemas.device import (
+    DeviceCreate,
+    DeviceOut,
+    DevicePulseUpdate,
+    SedeUpdate,
+    SegundaMaquinaIn,
+)
 from app.schemas.company import InicioCicloUpdate
 from app.schemas.enrollment import EnrollmentLink
 from app.schemas.me import MeCompanyOut
@@ -118,7 +124,9 @@ async def create_my_device(
     hardware de verdad, ver POST /me/enrollments/link."""
     await _check_device_limit(empresa_id, db)
 
-    device = Device(empresa_id=empresa_id, tipo=payload.tipo, ubicacion=payload.ubicacion)
+    device = Device(empresa_id=empresa_id, tipo=payload.tipo, ubicacion=payload.ubicacion, 
+        sede=limpiar_sede(payload.sede),
+    )
     db.add(device)
     await db.flush()
     await ensure_device_license(db, empresa_id, device.id)
@@ -155,7 +163,9 @@ async def link_my_enrollment(
             detail="El código expiró — el dispositivo tiene que generar uno nuevo",
         )
 
-    device = Device(empresa_id=empresa_id, tipo=payload.tipo, ubicacion=payload.ubicacion)
+    device = Device(empresa_id=empresa_id, tipo=payload.tipo, ubicacion=payload.ubicacion, 
+        sede=limpiar_sede(payload.sede),
+    )
     db.add(device)
     await db.flush()
     await ensure_device_license(db, empresa_id, device.id)
@@ -355,3 +365,21 @@ async def update_inicio_ciclo(
     company.inicio_qr = payload.inicio_qr
     company.inicio_app = payload.inicio_app
     return payload
+
+
+@router.patch("/devices/{device_id}/sede", response_model=list[DeviceOut])
+async def update_my_device_sede(
+    device_id: str,
+    payload: SedeUpdate,
+    db: AsyncSession = Depends(get_db_for_empresa_user),
+) -> list[Device]:
+    """Sede de la Pi (y de su segunda máquina). RLS limita a la empresa."""
+    device = await db.get(Device, device_id)
+    if device is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Dispositivo no encontrado"
+        )
+    maquinas = await poner_sede(db, device, payload.sede)
+    await db.flush()
+    await avisar_config(db, device)
+    return maquinas

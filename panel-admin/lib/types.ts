@@ -57,6 +57,7 @@ export interface Device {
   codigo: string; // LV-0001 / SC-0002 — se escribe a mano en la app
   tipo: DeviceTipo;
   ubicacion: string | null;
+  sede?: string | null;
   estado: DeviceEstado;
   ultimo_heartbeat_at: string | null;
   created_at: string;

@@ -85,6 +85,11 @@ export default function ElegirCiclo({
           </h1>
         </div>
         <div className="cuerpo" style={{ gap: 18 }}>
+          {m.sede && (
+            <div className="al info" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span aria-hidden="true">📍</span> Estás en <b>{m.sede}</b>
+            </div>
+          )}
           <p className="sub">Elige la máquina y luego el ciclo. Tu saldo: <b>{pesos(m.saldo_centavos)}</b></p>
           <ElegirMaquina grupo={grupo} elegir={elegir} />
         </div>
@@ -150,6 +155,7 @@ export default function ElegirCiclo({
             <span style={{ font: "600 12px var(--f-body)", color: m.conectada ? "#0B6240" : "#6C7B85", display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ width: 7, height: 7, borderRadius: "50%", background: m.conectada ? "#22B07D" : "#9EACB5" }} />
               {m.conectada ? "Conectada" : "Sin conexión"} · {m.codigo}
+              {m.sede ? ` · ${m.sede}` : ""}
             </span>
           )}
         </div>

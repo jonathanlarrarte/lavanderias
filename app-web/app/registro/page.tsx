@@ -13,6 +13,7 @@ export default function Registro() {
   const empresas = useQuery({ queryKey: ["empresas"], queryFn: api.empresas });
   const [f, setF] = useState({ empresa_id: "", nombre: "", email: "", celular: "", apartamento: "" });
   const [clave, setClave] = useState("");
+  const [clave2, setClave2] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [listo, setListo] = useState(false);
@@ -22,6 +23,8 @@ export default function Registro() {
     e.preventDefault();
     setError(null);
     if (!f.empresa_id) return setError("Elige tu lavandería.");
+    if (clave.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
+    if (clave !== clave2) return setError("Las contraseñas no coinciden. Escríbelas de nuevo.");
     setEnviando(true);
     try {
       await api.registro({
@@ -97,6 +100,12 @@ export default function Registro() {
           </label>
         </div>
         <CampoClave id="clave" etiqueta="Contraseña (mínimo 8)" auto="new-password" valor={clave} onChange={setClave} />
+        <CampoClave id="clave2" etiqueta="Repite la contraseña" auto="new-password" valor={clave2} onChange={setClave2} />
+        {clave2.length > 0 && clave !== clave2 && (
+          <span role="status" style={{ font: "600 13px var(--f-body)", color: "#B42318", marginTop: -6 }}>
+            Las contraseñas no coinciden
+          </span>
+        )}
         {error && <div className="al err">{error}</div>}
         <button className="btn" type="submit" disabled={enviando}>
           {enviando ? "Enviando..." : "Crear cuenta"}

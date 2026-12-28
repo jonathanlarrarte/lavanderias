@@ -153,6 +153,7 @@ class MaquinaGrupoOut(BaseModel):
     codigo: str
     tipo: DeviceType
     nombre: str
+    sede: str | None = None
     canal: int
     disponible: bool
     estado: str
@@ -167,6 +168,7 @@ class MaquinaAppOut(BaseModel):
     codigo: str
     tipo: DeviceType
     nombre: str
+    sede: str | None = None
     conectada: bool
     disponible: bool
     # Para animar la máquina en la app: libre | en_uso | sin_conexion |

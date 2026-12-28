@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict
 
 from app.models.enums import DeviceType, EnrollmentStatus
 
@@ -42,3 +42,4 @@ class EnrollmentLink(BaseModel):
     codigo: str
     tipo: DeviceType
     ubicacion: str | None = None
+    sede: str | None = Field(default=None, max_length=80)

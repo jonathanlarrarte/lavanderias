@@ -22,6 +22,7 @@ def _info(device: Device) -> dict[str, Any]:
         "tipo": getattr(device.tipo, "value", device.tipo),
         "codigo": device.codigo,
         "nombre": device.ubicacion or device.codigo,
+        "sede": device.sede,
     }
 
 
@@ -89,6 +90,7 @@ async def agregar_segunda(
         ubicacion=ubicacion,
         principal_id=principal.id,
         canal=2,
+        sede=principal.sede,
         # Hereda la conectividad de la Pi hasta el próximo heartbeat.
         ultimo_heartbeat_at=principal.ultimo_heartbeat_at,
         estado=DeviceStatus.offline
@@ -106,3 +108,20 @@ async def avisar_config(db: AsyncSession, device: Device, sin: uuid.UUID | None 
     """Arma y publica en la misma transacción (para endpoints donde el
     commit lo hace la dependencia al salir, como los de /me)."""
     await enviar_config(await config_pi(db, device, sin))
+
+
+def limpiar_sede(sede: str | None) -> str | None:
+    """Espacios de más fuera; vacío = sin sede."""
+    sede = " ".join((sede or "").split())
+    return sede or None
+
+
+async def poner_sede(db: AsyncSession, device: Device, sede: str | None) -> list[Device]:
+    """La sede va por Pi: se aplica a la principal y a su segunda máquina."""
+    principal = await principal_de(db, device)
+    maquinas = [principal] + list(
+        (await db.execute(select(Device).where(Device.principal_id == principal.id))).scalars().all()
+    )
+    for m in maquinas:
+        m.sede = limpiar_sede(sede)
+    return maquinas
